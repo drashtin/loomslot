@@ -1,3 +1,4 @@
+import { apply, command, empty, type Book } from "./books.ts";
 import express from "express";
 import cookies from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
@@ -280,6 +281,57 @@ export async function create(uri?: string) {
     res.sendStatus(204);
   });
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
+  const books = new Map<string, Book>();
+  const Ledger = db?.model(
+    "Ledger",
+    new mongoose.Schema({
+      _id: String,
+      version: Number,
+      book: mongoose.Schema.Types.Mixed,
+    }),
+  );
+  async function readBook(tenant: string): Promise<Book> {
+    if (Ledger) return (await Ledger.findById(tenant).lean())?.book ?? empty();
+    return structuredClone(books.get(tenant) ?? empty());
+  }
+  app.get("/api/books", async (_, res) => {
+    if (res.locals.role !== "Owner") return res.sendStatus(403);
+    res.json(await readBook(res.locals.tenant));
+  });
+  app.post("/api/books", async (req, res) => {
+    const { tenant, role } = res.locals;
+    if (role !== "Owner") return res.sendStatus(403);
+    const entry = command.safeParse(req.body);
+    if (!entry.success)
+      return res.status(400).send("Check dates, amounts and GST details.");
+    const x = entry.data;
+    let employee;
+    if (x.kind === "attendance") {
+      const user = OwnerDB
+        ? await OwnerDB.findOne({ tenant, email: x.email }).lean()
+        : owners.get(x.email);
+      if (user && user.tenant === tenant && user.role) employee = user.name;
+    }
+    const book = await readBook(tenant);
+    const version = book.version;
+    if (req.body.version !== version) return res.sendStatus(409);
+    const issue = apply(book, x, employee);
+    if (issue) return res.status(400).send(issue);
+    if (Ledger) {
+      const result = await Ledger.updateOne(
+        { _id: tenant, version },
+        { $set: { book, version: book.version } },
+        { upsert: version === 0 },
+      );
+      if (!result.matchedCount && !result.upsertedCount)
+        return res.sendStatus(409);
+    } else {
+      if ((books.get(tenant)?.version ?? 0) !== version)
+        return res.sendStatus(409);
+      books.set(tenant, book);
+    }
+    res.json(book);
+  });
   app.get("/api/:date", async (req, res) => {
     const { date } = req.params,
       tenant = res.locals.tenant;

@@ -1,3 +1,4 @@
+import { Desk, sections } from "./desk.tsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -195,6 +196,21 @@ function App({ factory }: { factory: string }) {
               </button>
             );
           })}
+          {mill?.role === "Owner" &&
+            Object.entries(sections).map(([name, Icon]) => (
+              <button
+                key={name}
+                aria-label={name}
+                aria-pressed={name === page}
+                onClick={() => {
+                  open(name);
+                  say("");
+                }}
+              >
+                <Icon size={19} />
+                <span>{name}</span>
+              </button>
+            ))}
         </aside>
         <div className="content">
           <header>
@@ -216,12 +232,16 @@ function App({ factory }: { factory: string }) {
           <main>
             <section>
               <div>
-                <label>PRODUCTION / WEAVING</label>
+                <label>
+                  {page in sections
+                    ? "BUSINESS / OWNER"
+                    : "PRODUCTION / WEAVING"}
+                </label>
                 <h1>
                   {page || (overview ? "Mill overview" : "Shift planner")}
                 </h1>
               </div>
-              {loaded === date && (
+              {!(page in sections) && loaded === date && (
                 <a
                   download={date + ".csv"}
                   href={
@@ -232,177 +252,204 @@ function App({ factory }: { factory: string }) {
                 </a>
               )}
             </section>
-            {loaded === date && (
-              <article>
-                <div>
-                  <label>CAPACITY BOOKED</label>
-                  <h2>{pct}%</h2>
-                  <progress max={capacity * 3} value={booked.length} />
-                </div>
-                <div>
-                  <label>BOOKED</label>
-                  <h2>
-                    {booked.length} <em>/ {capacity * 3}</em>
-                  </h2>
-                </div>
-                <div>
-                  <label>OPEN SHIFTS</label>
-                  <h2>{capacity * 3 - booked.length}</h2>
-                </div>
-              </article>
-            )}
-            <section>
-              <div className="nav">
-                <button
-                  aria-label="Previous day"
-                  disabled={!offset || busy}
-                  onClick={() => move(offset - 1)}
-                >
-                  <ChevronLeft />
-                </button>
-                <b>
-                  {new Date(date + "T00:00Z").toLocaleDateString("en-GB", {
-                    timeZone: "UTC",
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </b>
-                <button
-                  aria-label="Next day"
-                  disabled={!!page || offset === 30 || busy}
-                  onClick={() => move(offset + 1)}
-                >
-                  <ChevronRight />
-                </button>
-              </div>
-              <button
-                disabled={busy}
-                aria-label="Refresh schedule"
-                onClick={refresh}
-              >
-                <RefreshCw size={15} /> IST
-              </button>
-            </section>
-            {slot === null && msg && <p role="alert">{msg}</p>}
-            {loaded !== date ? (
-              busy && <p>Loading shifts…</p>
-            ) : page && mill ? (
-              <Operations
-                page={page}
-                mill={mill}
-                rows={rows}
-                date={date}
-                save={change}
-              />
-            ) : overview ? (
-              <div className="summary">
-                <div>
-                  <h3>Shift coverage</h3>
-                  {shifts.map((shift, i) => {
-                    const count = booked.filter((r) => r.slot % 3 === i).length;
-                    return (
-                      <div key={shift}>
-                        <section>
-                          <b>{["Morning", "Afternoon", "Night"][i]}</b>
-                          <span>{shift} IST</span>
-                          <b>
-                            {count}/{capacity}
-                          </b>
-                        </section>
-                        <progress max={capacity} value={count} />
-                      </div>
-                    );
-                  })}
-                  <button
-                    onClick={() => {
-                      open("");
-                      show(false);
-                      say("");
-                    }}
-                  >
-                    Plan shifts <ChevronRight size={16} />
-                  </button>
-                </div>
-                <div>
-                  <h3>Loom availability</h3>
-                  {machines.map((m, i) => {
-                    const count = rows.filter(
-                      (r) => Math.floor(r.slot / 3) === i,
-                    ).length;
-                    return (
-                      <section key={m}>
-                        <span>LM-0{i + 1}</span>
-                        <b>{m}</b>
-                        <small>
-                          {!ready(i)
-                            ? mill?.looms[i].status
-                            : count === 3
-                              ? "Fully booked"
-                              : 3 - count + " open"}
-                        </small>
-                      </section>
-                    );
-                  })}
-                </div>
-              </div>
+            {page in sections && mill?.role === "Owner" ? (
+              <Desk key={page} page={page} mill={mill} />
             ) : (
               <>
-                <div className="grid">
-                  <label>LOOM</label>
-                  {[Sunrise, Sun, Moon].map((Icon, i) => (
-                    <label key={i}>
-                      <Icon size={16} />
-                      {shifts[i]}
-                    </label>
-                  ))}
-                  {machines.map((m, i) => (
-                    <React.Fragment key={m}>
-                      <b>
-                        <small>LM-0{i + 1}</small>
-                        {m}
-                      </b>
-                      {shifts.map((s, j) => {
-                        const n = i * 3 + j,
-                          job = rows.find((x) => x.slot === n)?.job;
-                        return job ? (
-                          <div
-                            key={j}
-                            className={"order c" + (job.charCodeAt(0) % 3)}
-                          >
-                            {job}
-                          </div>
-                        ) : (
+                {loaded === date && (
+                  <article>
+                    <div>
+                      <label>CAPACITY BOOKED</label>
+                      <h2>{pct}%</h2>
+                      <progress max={capacity * 3} value={booked.length} />
+                    </div>
+                    <div>
+                      <label>BOOKED</label>
+                      <h2>
+                        {booked.length} <em>/ {capacity * 3}</em>
+                      </h2>
+                    </div>
+                    <div>
+                      <label>OPEN SHIFTS</label>
+                      <h2>{capacity * 3 - booked.length}</h2>
+                    </div>
+                  </article>
+                )}
+                <section>
+                  <div className="nav">
+                    <button
+                      aria-label="Previous day"
+                      disabled={!offset || busy}
+                      onClick={() => move(offset - 1)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <b>
+                      {new Date(date + "T00:00Z").toLocaleDateString("en-GB", {
+                        timeZone: "UTC",
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </b>
+                    <button
+                      aria-label="Next day"
+                      disabled={!!page || offset === 30 || busy}
+                      onClick={() => move(offset + 1)}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                  <button
+                    disabled={busy}
+                    aria-label="Refresh schedule"
+                    onClick={refresh}
+                  >
+                    <RefreshCw size={15} /> IST
+                  </button>
+                </section>
+                {slot === null && msg && <p role="alert">{msg}</p>}
+                {loaded !== date ? (
+                  busy && <p>Loading shifts…</p>
+                ) : page && mill ? (
+                  <Operations
+                    page={page}
+                    mill={mill}
+                    rows={rows}
+                    date={date}
+                    save={change}
+                  />
+                ) : overview ? (
+                  <>
+                    <div className="summary">
+                      <div>
+                        <h3>Shift coverage</h3>
+                        {shifts.map((shift, i) => {
+                          const count = booked.filter(
+                            (r) => r.slot % 3 === i,
+                          ).length;
+                          return (
+                            <div key={shift}>
+                              <section>
+                                <b>{["Morning", "Afternoon", "Night"][i]}</b>
+                                <span>{shift} IST</span>
+                                <b>
+                                  {count}/{capacity}
+                                </b>
+                              </section>
+                              <progress max={capacity} value={count} />
+                            </div>
+                          );
+                        })}
+                        <button
+                          onClick={() => {
+                            open("");
+                            show(false);
+                            say("");
+                          }}
+                        >
+                          Plan shifts <ChevronRight size={16} />
+                        </button>
+                      </div>
+                      <div>
+                        <h3>Loom availability</h3>
+                        {machines.map((m, i) => {
+                          const count = rows.filter(
+                            (r) => Math.floor(r.slot / 3) === i,
+                          ).length;
+                          return (
+                            <section key={m}>
+                              <span>LM-0{i + 1}</span>
+                              <b>{m}</b>
+                              <small>
+                                {!ready(i)
+                                  ? mill?.looms[i].status
+                                  : count === 3
+                                    ? "Fully booked"
+                                    : 3 - count + " open"}
+                              </small>
+                            </section>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {mill?.role === "Owner" && (
+                      <div className="shortcuts">
+                        {Object.entries(sections).map(([name, Icon]) => (
                           <button
-                            disabled={busy || !ready(i) || !writable}
-                            key={j}
-                            aria-label={m + " " + s}
+                            key={name}
+                            aria-label={"Open " + name}
                             onClick={() => {
+                              open(name);
                               say("");
-                              pick(n);
                             }}
                           >
-                            {!ready(i) ? (
-                              "Offline"
-                            ) : !writable ? (
-                              "Open"
-                            ) : (
-                              <>
-                                <Plus size={16} />
-                                Book
-                              </>
-                            )}
+                            <Icon size={19} />
+                            {name}
                           </button>
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
-                <footer>
-                  Refresh for latest bookings · Select an open shift to reserve
-                  it.
-                </footer>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid">
+                      <label>LOOM</label>
+                      {[Sunrise, Sun, Moon].map((Icon, i) => (
+                        <label key={i}>
+                          <Icon size={16} />
+                          {shifts[i]}
+                        </label>
+                      ))}
+                      {machines.map((m, i) => (
+                        <React.Fragment key={m}>
+                          <b>
+                            <small>LM-0{i + 1}</small>
+                            {m}
+                          </b>
+                          {shifts.map((s, j) => {
+                            const n = i * 3 + j,
+                              job = rows.find((x) => x.slot === n)?.job;
+                            return job ? (
+                              <div
+                                key={j}
+                                className={"order c" + (job.charCodeAt(0) % 3)}
+                              >
+                                {job}
+                              </div>
+                            ) : (
+                              <button
+                                disabled={busy || !ready(i) || !writable}
+                                key={j}
+                                aria-label={m + " " + s}
+                                onClick={() => {
+                                  say("");
+                                  pick(n);
+                                }}
+                              >
+                                {!ready(i) ? (
+                                  "Offline"
+                                ) : !writable ? (
+                                  "Open"
+                                ) : (
+                                  <>
+                                    <Plus size={16} />
+                                    Book
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                    <footer>
+                      Refresh for latest bookings · Select an open shift to
+                      reserve it.
+                    </footer>
+                  </>
+                )}
               </>
             )}
           </main>
@@ -559,6 +606,7 @@ function Portal() {
             >
               {register ? "Back to sign in" : "Register a factory"}
             </button>
+            <footer>Portfolio demo · Use fictional business data only.</footer>
           </form>
         </main>
       )}

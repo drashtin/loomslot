@@ -32,3 +32,11 @@ Supervisors, managers and owners can schedule shifts and record today's producti
 The Render blueprint runs the API and frontend together on a free web service. Supply MONGODB_URI privately through Render with a dedicated Atlas database and restrict Atlas network access to the service's outbound addresses. The blueprint generates JWT_SECRET. Free services may sleep. Use demo data only.
 
 npm start loads an optional private .env file. Hosting environment variables take precedence. GET /healthz identifies memory mode or pings MongoDB and returns HTTP 503 on failure. Never use the application database for TEST_MONGODB_URI.
+
+## Owner business tools
+
+Customers stores billing addresses and optional GSTINs. Orders records one fabric per order with manually selected GST rate and supply type. Use GST invoice and Print / Save PDF for a draft. Reports use the browser print dialog. These drafts are for demonstrations only. They use current seller details and do not implement tax filing, validated GST registration, permanent invoice numbering or e-invoicing.
+
+Inventory records receipts and issues in kg and rejects negative current balances. Payroll uses one attendance record per employee email and IST date. Rates are daily, half days pay 50%, and totals exclude statutory deductions. Avoid reusing employee emails. Expenses and payroll filter by month.
+
+Only owners can access /api/books. Each factory has one versioned ledger document with optimistic concurrency control. Intended for small portfolio datasets within MongoDB's document limit. Use fictional data. Sales orders, shift labels and inventory movements are tracked separately.
