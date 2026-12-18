@@ -6,6 +6,10 @@ import { derive } from "../utils/password.ts";
 import type { RequestHandler } from "express";
 export function factoryController(data: Database) {
   const { OwnerDB, owners } = data;
+  const record = async (tenant: string, email: string, action: string, detail?: string) => {
+    const entry = { tenant, email, action, detail, createdAt: new Date() };
+    if (data.AuditDB) await data.AuditDB.create(entry); else data.audit.push(entry);
+  };
   const workspace: RequestHandler = async (_, res) => {
     const { tenant, role, mill } = res.locals;
     const team =
@@ -37,6 +41,7 @@ export function factoryController(data: Database) {
       if (owners.has(user.email)) return res.sendStatus(409);
       owners.set(user.email, user);
     }
+    await record(tenant, res.locals.email, "team.member_created", member.email);
     res.sendStatus(201);
   };
   const editMember: RequestHandler = async (req, res) => {
@@ -59,6 +64,7 @@ export function factoryController(data: Database) {
       if (remove) owners.delete(email);
       else Object.assign(user, { name, role });
     }
+    await record(tenant, res.locals.email, remove ? "team.member_removed" : "team.member_updated", email);
     res.sendStatus(204);
   };
   const settings: RequestHandler = async (req, res) => {
@@ -94,6 +100,7 @@ export function factoryController(data: Database) {
     if (OwnerDB)
       await OwnerDB.updateOne({ email: mill.email }, { factory, looms });
     else Object.assign(owners.get(mill.email)!, { factory, looms });
+    await record(res.locals.tenant, res.locals.email, "factory.settings_updated", factory);
     res.sendStatus(204);
   };
   return { workspace, addMember, editMember, settings };

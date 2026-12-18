@@ -4,6 +4,7 @@ import { authController } from "../controllers/auth.ts";
 import { factoryController } from "../controllers/factory.ts";
 import { ledgerController } from "../controllers/ledger.ts";
 import { shiftsController } from "../controllers/shifts.ts";
+import { auditController } from "../controllers/audit.ts";
 import type { Express } from "express";
 import { session } from "../middlewares/session.ts";
 export function routes(
@@ -26,6 +27,7 @@ export function routes(
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
   const factory = factoryController(data);
   app.get("/api/workspace", factory.workspace);
+  app.get("/api/audit", auditController(data).list);
   app.post("/api/team", factory.addMember);
   app.post("/api/member", factory.editMember);
   app.post("/api/settings", factory.settings);
