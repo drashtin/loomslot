@@ -17,3 +17,6 @@ Local development defaults to volatile memory. For persistence set MONGODB_URI w
 Each registered email owns one isolated factory. Passwords use salted scrypt. The API derives the tenant from an eight-hour signed HttpOnly cookie. Logout clears the cookie without revoking copied tokens. The unique MongoDB index on tenant, date and slot prevents double booking. Shifts use the start date in India. There are six fixed machines and three shifts. Refresh to see updates.
 
 The automated test uses memory. Before production, verify MongoDB integration, configure proxy-aware rate limiting, add email verification, session revocation and password recovery. Staff invitations and role permissions are pending.
+
+## Mill overview
+Use Plan shifts to reserve a loom. Overview shows booked capacity by shift and open shifts per loom for the selected date in IST. These figures measure reservations, not physical production. Refresh to fetch other sessions’ changes.

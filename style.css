@@ -286,3 +286,104 @@ input {
 .night :is(label, span, footer, p, strong, .grid small) {
   color: #b6d9ce;
 }
+.workspace {
+  display: flex;
+  min-height: 100vh;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+aside {
+  background: #102f29;
+  padding: 22px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+aside button {
+  justify-content: flex-start;
+  background: none;
+  border: none;
+  color: white;
+}
+aside span,
+.night aside span {
+  color: #d2eae0;
+  width: 112px;
+  text-align: left;
+}
+aside button[aria-pressed="true"] {
+  background: #276451;
+}
+.compact aside span {
+  display: none;
+}
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 22px;
+}
+.summary > div {
+  background: white;
+  border: 1px solid #dde4df;
+  padding: 24px;
+  border-radius: 16px;
+}
+.night .summary > div {
+  background: #203331;
+  border-color: #526460;
+}
+.summary h3 {
+  margin: 0 0 14px;
+  letter-spacing: -0.5px;
+}
+.summary section {
+  padding: 10px 0;
+}
+.summary progress {
+  margin-bottom: 15px;
+  accent-color: #248567;
+  height: 12px;
+}
+.summary button {
+  background: #165243;
+  color: white;
+  width: 100%;
+  margin-top: 8px;
+}
+.summary small {
+  min-width: 90px;
+  text-align: center;
+}
+header span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .workspace {
+    display: block;
+  }
+  aside {
+    flex-direction: row;
+    justify-content: center;
+    padding: 6px;
+    gap: 2px;
+  }
+  aside span {
+    width: auto;
+  }
+  aside button:first-child span {
+    display: none;
+  }
+  aside button {
+    padding: 9px;
+    gap: 5px;
+  }
+  .summary {
+    grid-template-columns: 1fr;
+  }
+  .summary > div {
+    padding: 18px;
+  }
+}
