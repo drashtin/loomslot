@@ -10,6 +10,7 @@ import { Printer } from "lucide-react";
 import type { Book } from "../../../shared/books.ts";
 import { day } from "../../../shared/model.mjs";
 import { Audit } from "../features/audit/Audit.tsx";
+import { Reports } from "../features/reports/Reports.tsx";
 import type { Mill } from "../types/mill.ts";
 export type DeskProps = ReturnType<typeof entries> & {
   mill: Mill;
@@ -96,7 +97,7 @@ export function Desk({ page, mill }: { page: string; mill: Mill }) {
   return (
     <div className="desk">
       <div className="tools">
-        {["Payroll", "Expenses"].includes(page) && (
+        {["Payroll", "Expenses", "Reports"].includes(page) && (
           <input
             aria-label="Report month"
             type="month"
@@ -117,6 +118,7 @@ export function Desk({ page, mill }: { page: string; mill: Mill }) {
       ) : (
         <>
           {page === "Activity history" && <Audit />}
+          {page === "Reports" && <Reports b={b} month={month} />}
           {page === "Customers" && <Customers {...props} />}
           {page === "Orders" && <Orders {...props} />}
           {page === "Inventory" && <Inventory {...props} />}

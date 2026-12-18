@@ -1,0 +1,6 @@
+import type { Book } from "../../../../shared/books.ts";
+export function Reports({ b, month }: { b: Book; month: string }) {
+  const orders = b.orders.filter(x => x.date.startsWith(month)), expenses = b.expenses.filter(x => x.date.startsWith(month)), attendance = b.attendance.filter(x => x.date.startsWith(month));
+  const revenue = orders.reduce((sum, x) => sum + x.qty * x.price * (1 + x.tax / 100), 0), spend = expenses.reduce((sum, x) => sum + x.amount, 0), wages = attendance.reduce((sum, x) => sum + x.rate * x.units, 0), delivered = orders.filter(x => x.stage === "Delivered").length;
+  return <section className="reports"><div><h2>Monthly reports</h2><p>Business performance for {month}.</p></div><div className="summary"><div><label>SALES VALUE</label><h2>₹{revenue.toFixed(2)}</h2></div><div><label>EXPENSES</label><h2>₹{spend.toFixed(2)}</h2></div><div><label>PAYROLL</label><h2>₹{wages.toFixed(2)}</h2></div><div><label>DELIVERED ORDERS</label><h2>{delivered}<em> / {orders.length}</em></h2></div></div><article><h3>Order pipeline</h3>{["Open", "Weaving", "Delivered", "Cancelled"].map(stage => <div className="report-line" key={stage}><span>{stage}</span><b>{orders.filter(x => x.stage === stage).length}</b></div>)}</article></section>;
+}
