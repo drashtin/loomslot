@@ -12,6 +12,8 @@ export function defineOwner(db: mongoose.Connection | null) {
       factory: String,
       salt: String,
       hash: String,
+      resetTokenHash: String,
+      resetTokenExpires: Date,
     }),
   );
 }

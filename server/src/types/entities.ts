@@ -7,6 +7,8 @@ export type Owner = {
   tenant: string;
   salt: string;
   hash: string;
+  resetTokenHash?: string;
+  resetTokenExpires?: Date;
 };
 export type Shift = {
   metres?: number;

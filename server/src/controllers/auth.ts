@@ -1,6 +1,6 @@
 import type { Database } from "../config/database.ts";
 import { SignJWT } from "jose";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { credentials } from "../validators/accounts.ts";
 import { derive } from "../utils/password.ts";
 import type { RequestHandler } from "express";
@@ -10,6 +10,8 @@ export function authController(
   production: boolean,
 ) {
   const { owners, OwnerDB } = data;
+  const hashToken = (token: string) =>
+    createHash("sha256").update(token).digest("hex");
   const signIn: RequestHandler = async (req, res) => {
     const data = credentials.safeParse(req.body);
     if (!data.success) return res.sendStatus(400);
@@ -61,5 +63,49 @@ export function authController(
     }
     res.clearCookie("session").sendStatus(204);
   };
-  return { signIn, logout };
+  const forgot: RequestHandler = async (req, res) => {
+    const email = typeof req.body?.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+    const owner = OwnerDB
+      ? await OwnerDB.findOne({ email })
+      : owners.get(email);
+    // Always return the same status so account existence cannot be enumerated.
+    if (!owner) return res.sendStatus(204);
+    const token = randomBytes(32).toString("hex");
+    const update = {
+      resetTokenHash: hashToken(token),
+      resetTokenExpires: new Date(Date.now() + 30 * 60 * 1000),
+    };
+    if (OwnerDB) await OwnerDB.updateOne({ email }, update);
+    else Object.assign(owner, update);
+    res.status(200).json({
+      message: "If the account exists, reset instructions are ready.",
+      // A mail provider can replace this in production. Keeping the token in
+      // local mode makes the free portfolio demo fully testable.
+      ...(production ? {} : { resetToken: token }),
+    });
+  };
+  const reset: RequestHandler = async (req, res) => {
+    const email = typeof req.body?.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const parsed = credentials.shape.password.safeParse(password);
+    if (!email || !token || !parsed.success) return res.sendStatus(400);
+    const owner = OwnerDB
+      ? await OwnerDB.findOne({ email })
+      : owners.get(email);
+    const expires = owner?.resetTokenExpires?.getTime?.() ?? 0;
+    if (!owner?.resetTokenHash || expires < Date.now() || hashToken(token) !== owner.resetTokenHash)
+      return res.sendStatus(400);
+    const salt = randomUUID();
+    const hash = ((await derive(password, salt, 64)) as Buffer).toString("hex");
+    const update = { salt, hash, resetTokenHash: undefined, resetTokenExpires: undefined };
+    if (OwnerDB) await OwnerDB.updateOne({ email }, { $set: update, $unset: { resetTokenHash: 1, resetTokenExpires: 1 } });
+    else Object.assign(owner, update);
+    res.sendStatus(204);
+  };
+  return { signIn, logout, forgot, reset };
 }

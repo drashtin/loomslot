@@ -146,6 +146,25 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
     204,
   );
   assert.equal((await request("/workspace", staff)).status, 401);
-  assert.equal((await request("/logout", a, {})).status, 204);
-  assert.equal((await request("/workspace", a)).status, 401);
+  const forgot = await request("/forgot-password", "", { email: owner.email });
+  assert.equal(forgot.status, 200);
+  const resetToken = (await forgot.json()).resetToken;
+  assert.equal(
+    (await request("/reset-password", "", {
+      email: owner.email,
+      token: resetToken,
+      password: "new-owner-pass",
+    })).status,
+    204,
+  );
+  const fresh = await request("/login", "", { ...owner, password: "new-owner-pass" });
+  const freshCookie = cookie(fresh);
+  assert.equal(fresh.status, 200);
+  assert.equal((await request("/reset-password", "", {
+    email: owner.email,
+    token: resetToken,
+    password: "another-pass",
+  })).status, 400);
+  assert.equal((await request("/logout", freshCookie, {})).status, 204);
+  assert.equal((await request("/workspace", freshCookie)).status, 401);
 });
