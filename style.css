@@ -387,3 +387,52 @@ header span {
     padding: 18px;
   }
 }
+.ops {
+  padding: 20px;
+  margin-top: 16px;
+  background: white;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.night .ops {
+  background: #203331;
+}
+.ops form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #829a923d;
+}
+.ops input,
+.ops select {
+  flex: 1 1 130px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px;
+  border: 1px solid #96ada7;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.ops button {
+  background: #165243;
+  color: white;
+}
+.ops b,
+.grid b,
+.summary b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ops b {
+  flex: 1 1 150px;
+}
+@media (max-width: 900px) {
+  aside {
+    flex-wrap: wrap;
+  }
+  .content h1 {
+    font-size: 26px;
+  }
+}

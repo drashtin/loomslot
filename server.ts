@@ -6,7 +6,7 @@ import { randomUUID, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { valid, validJob } from "./model.mjs";
+import { machines, day, valid, validJob } from "./model.mjs";
 const derive = promisify(scrypt);
 const credentials = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -14,13 +14,22 @@ const credentials = z.object({
   factory: z.string().trim().min(2).max(50).optional(),
 });
 type Owner = {
+  role?: string;
+  name?: string;
+  looms?: { name: string; status: string }[];
   email: string;
   factory: string;
   tenant: string;
   salt: string;
   hash: string;
 };
-type Shift = { tenant: string; date: string; job: string; slot: number };
+type Shift = {
+  metres?: number;
+  tenant: string;
+  date: string;
+  job: string;
+  slot: number;
+};
 export async function create(uri?: string) {
   const app = express(),
     owners = new Map<string, Owner>(),
@@ -37,6 +46,9 @@ export async function create(uri?: string) {
     new mongoose.Schema<Owner>({
       email: { type: String, unique: true },
       tenant: String,
+      role: String,
+      name: String,
+      looms: { type: [{ name: String, status: String }], default: undefined },
       factory: String,
       salt: String,
       hash: String,
@@ -49,9 +61,11 @@ export async function create(uri?: string) {
       date: String,
       job: String,
       slot: Number,
+      metres: Number,
     }).index({ tenant: 1, date: 1, slot: 1 }, { unique: true }),
   );
   await Promise.all([OwnerDB?.init(), ShiftDB?.init()]);
+  app.locals.db = db;
   app.use(cookies(), express.json({ limit: "4kb" }));
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -88,7 +102,7 @@ export async function create(uri?: string) {
         !timingSafeEqual(hash, Buffer.from(owner.hash, "hex"))
       )
         return res.sendStatus(401);
-      const token = await new SignJWT({ factory: owner.factory })
+      const token = await new SignJWT({ email, version: owner.salt })
         .setSubject(owner.tenant)
         .setProtectedHeader({ alg: "HS256" })
         .setExpirationTime("8h")
@@ -113,11 +127,147 @@ export async function create(uri?: string) {
       });
       if (!payload.sub) return res.sendStatus(401);
       res.locals.tenant = payload.sub;
-      res.locals.factory = payload.factory;
+      const tenant = payload.sub,
+        email = payload.email;
+      if (typeof email !== "string") return res.sendStatus(401);
+      const user = OwnerDB
+        ? await OwnerDB.findOne({ email, tenant }).lean()
+        : owners.get(email);
+      if (!user || user.tenant !== tenant || user.salt !== payload.version)
+        return res.sendStatus(401);
+      const mill = user.role
+        ? OwnerDB
+          ? await OwnerDB.findOne({ tenant, role: { $exists: false } }).lean()
+          : [...owners.values()].find((x) => x.tenant === tenant && !x.role)
+        : user;
+      if (!mill) return res.sendStatus(401);
+      res.locals.role = user.role || "Owner";
+      res.locals.factory = mill.factory;
+      res.locals.mill = {
+        ...mill,
+        looms:
+          mill.looms ?? machines.map((name) => ({ name, status: "Ready" })),
+      };
+
       next();
     } catch {
       res.sendStatus(401);
     }
+  });
+  const role = z.enum(["Manager", "Supervisor", "Worker"]);
+  const staff = z.object({
+    email: credentials.shape.email,
+    role,
+    name: z.string().trim().min(2).max(50),
+  });
+  app.get("/api/workspace", async (_, res) => {
+    const { tenant, role, mill } = res.locals;
+    const team =
+      role !== "Owner"
+        ? []
+        : OwnerDB
+          ? await OwnerDB.find(
+              { tenant, role: { $exists: true } },
+              "email name role -_id",
+            )
+          : [...owners.values()]
+              .filter((x) => x.tenant === tenant && x.role)
+              .map(({ name, email, role }) => ({ name, email, role }));
+    res.json({ role, team, factory: mill.factory, looms: mill.looms });
+  });
+  app.post("/api/team", async (req, res) => {
+    const { tenant, role, mill } = res.locals;
+    if (role !== "Owner") return res.sendStatus(403);
+    const result = staff
+      .extend({ password: credentials.shape.password })
+      .safeParse(req.body);
+    if (!result.success) return res.sendStatus(400);
+    const { password, ...member } = result.data;
+    const salt = randomUUID();
+    const hash = ((await derive(password, salt, 64)) as Buffer).toString("hex");
+    const user = { ...member, tenant, salt, hash, factory: mill.factory };
+    if (OwnerDB) await OwnerDB.create(user);
+    else {
+      if (owners.has(user.email)) return res.sendStatus(409);
+      owners.set(user.email, user);
+    }
+    res.sendStatus(201);
+  });
+  app.post("/api/member", async (req, res) => {
+    const { tenant, role: access } = res.locals;
+    if (access !== "Owner") return res.sendStatus(403);
+    const result = staff
+      .extend({ remove: z.boolean().optional() })
+      .safeParse(req.body);
+    if (!result.success) return res.sendStatus(400);
+    const { email, role, name, remove } = result.data;
+    if (OwnerDB) {
+      const filter = { tenant, email, role: { $exists: true } };
+      const found = remove
+        ? await OwnerDB.findOneAndDelete(filter)
+        : await OwnerDB.findOneAndUpdate(filter, { role, name });
+      if (!found) return res.sendStatus(404);
+    } else {
+      const user = owners.get(email);
+      if (!user?.role || user.tenant !== tenant) return res.sendStatus(404);
+      if (remove) owners.delete(email);
+      else Object.assign(user, { name, role });
+    }
+    res.sendStatus(204);
+  });
+  app.post("/api/settings", async (req, res) => {
+    const { role, mill } = res.locals;
+    if (!["Manager", "Owner"].includes(role)) return res.sendStatus(403);
+    const parsed = z
+      .object({
+        factory: z.string().trim().min(2).max(50),
+        looms: z
+          .array(
+            z.object({
+              name: z
+                .string()
+                .trim()
+                .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,29}$/),
+              status: z.enum(["Ready", "Maintenance", "Archived"]),
+            }),
+          )
+          .min(1)
+          .max(100),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return res.sendStatus(400);
+    const { factory, looms } = parsed.data;
+    if (role !== "Owner" && factory !== mill.factory)
+      return res.sendStatus(403);
+    if (
+      looms.length < mill.looms.length ||
+      !looms.some((x) => x.status === "Ready") ||
+      new Set(looms.map((x) => x.name.toLowerCase())).size !== looms.length
+    )
+      return res.sendStatus(400);
+    if (OwnerDB)
+      await OwnerDB.updateOne({ email: mill.email }, { factory, looms });
+    else Object.assign(owners.get(mill.email)!, { factory, looms });
+    res.sendStatus(204);
+  });
+  app.post("/api/output", async (req, res) => {
+    const { tenant, role } = res.locals;
+    if (role === "Worker") return res.sendStatus(403);
+    const parsed = z
+      .object({
+        date: z.string().refine(valid),
+        slot: z.number().int().min(0).max(299),
+        metres: z.number().min(0).max(1000000),
+      })
+      .safeParse(req.body);
+    if (!parsed.success || parsed.data.date > day()) return res.sendStatus(400);
+    const { date, slot, metres } = parsed.data;
+    const row = ShiftDB
+      ? await ShiftDB.findOneAndUpdate({ tenant, date, slot }, { metres })
+      : rows.get(tenant + date + slot);
+    if (!row) return res.sendStatus(404);
+    if (!ShiftDB) row.metres = metres;
+    res.sendStatus(204);
   });
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
   app.get("/api/:date", async (req, res) => {
@@ -133,9 +283,12 @@ export async function create(uri?: string) {
     );
   });
   app.post("/api", async (req, res) => {
+    if (res.locals.role === "Worker") return res.sendStatus(403);
     if (!validJob(req.body)) return res.sendStatus(400);
     const { date, slot, job } = req.body,
       tenant = res.locals.tenant;
+    if (res.locals.mill.looms[Math.floor(slot / 3)]?.status !== "Ready")
+      return res.sendStatus(409);
     const id = tenant + date + slot,
       row = { date, slot, job: job.trim(), tenant };
     if (ShiftDB) await ShiftDB.create(row);

@@ -10,19 +10,52 @@ import {
   Plus,
   Download,
 } from "lucide-react";
-import { day, machines, shifts, validJob } from "./model.mjs";
+import { day, shifts, validJob } from "./model.mjs";
 import {
   PanelLeft,
   LayoutDashboard,
   CalendarDays,
   RefreshCw,
 } from "lucide-react";
+import { Operations, type Mill, type Booking } from "./operations.tsx";
+import { Factory, Users, ChartColumn } from "lucide-react";
 function App({ factory }: { factory: string }) {
+  const [mill, update] = useState<Mill | null>(null),
+    [page, open] = useState("");
+  const machines = mill?.looms.map((x) => x.name) ?? [];
+  const ready = (i: number) => mill?.looms[i]?.status === "Ready";
+  const writable = mill?.role !== "Worker";
+  async function change(path: string, body: object) {
+    if (busy) return false;
+    lock(true);
+    try {
+      const r = await post(path, body);
+      if (r.status === 401) location.reload();
+      if (!r.ok) {
+        say(
+          r.status === 409
+            ? "Already in use."
+            : r.status === 403
+              ? "Permission denied."
+              : "Check your entries. Loom names must be unique and at least one loom must be ready.",
+        );
+        return false;
+      }
+      await refresh();
+      say("Saved");
+      return true;
+    } catch {
+      say("Unable to save. Refresh and try again.");
+      return false;
+    } finally {
+      lock(false);
+    }
+  }
   const [overview, show] = useState(true),
     [compact, collapse] = useState(false);
   const [loaded, mark] = useState("");
   const [offset, move] = useState(0),
-    [rows, set] = useState<{ slot: number; date: string; job: string }[]>([]),
+    [rows, set] = useState<Booking[]>([]),
     [slot, pick] = useState<number | null>(null),
     [msg, say] = useState(""),
     [busy, lock] = useState(false);
@@ -32,6 +65,10 @@ function App({ factory }: { factory: string }) {
     say("");
     try {
       {
+        const info = await fetch("/api/workspace");
+        if (info.status === 401) location.reload();
+        if (!info.ok) throw Error();
+        update(await info.json());
         const r = await fetch("/api/" + date);
         if (!r.ok) throw Error();
         set(await r.json());
@@ -80,15 +117,20 @@ function App({ factory }: { factory: string }) {
       lock(false);
     }
   }
-  const pct = Math.round((rows.length / 18) * 100);
+  const capacity = machines.filter((_, i) => ready(i)).length;
+  const booked = rows.filter((r) => ready(Math.floor(r.slot / 3)));
+  const pct = Math.round((booked.length * 100) / (capacity * 3)) || 0;
   const csv = [
-    "Machine,Shift IST,Order",
+    "Machine,Shift IST,Order,Metres",
     ...machines.flatMap((m, i) =>
       shifts.map((s, j) =>
         [
           m,
           s,
-          "'" + (rows.find((x) => x.slot === i * 3 + j)?.job || "Available"),
+          "'" +
+            (rows.find((x) => x.slot === i * 3 + j)?.job ||
+              (ready(i) ? "Available" : "Offline")),
+          rows.find((x) => x.slot === i * 3 + j)?.metres ?? "",
         ].join(","),
       ),
     ),
@@ -107,27 +149,61 @@ function App({ factory }: { factory: string }) {
           </button>
           <button
             aria-label="Overview"
-            aria-pressed={overview}
-            onClick={() => show(true)}
+            aria-pressed={!page && overview}
+            onClick={() => {
+              open("");
+              show(true);
+              say("");
+            }}
           >
             <LayoutDashboard size={19} />
             <span>Overview</span>
           </button>
           <button
             aria-label="Shift planner"
-            aria-pressed={!overview}
-            onClick={() => show(false)}
+            aria-pressed={!page && !overview}
+            onClick={() => {
+              open("");
+              show(false);
+              say("");
+            }}
           >
             <CalendarDays size={19} />
             <span>Shift planner</span>
           </button>
+          {[
+            "Production",
+            ...(["Owner", "Manager"].includes(mill?.role || "")
+              ? ["Factory"]
+              : []),
+            ...(mill?.role === "Owner" ? ["Team"] : []),
+          ].map((name, i) => {
+            const Icon = [ChartColumn, Factory, Users][i];
+            return (
+              <button
+                key={name}
+                aria-label={name}
+                aria-pressed={page === name}
+                onClick={() => {
+                  open(name);
+                  move(0);
+                  say("");
+                }}
+              >
+                <Icon size={19} />
+                <span>{name}</span>
+              </button>
+            );
+          })}
         </aside>
         <div className="content">
           <header>
             <strong>
               <Layers /> LoomSlot
             </strong>
-            <span>{factory}</span>
+            <span>
+              {mill?.factory || factory} · {mill?.role}
+            </span>
             <button
               onClick={async () => {
                 await post("logout", {});
@@ -141,7 +217,9 @@ function App({ factory }: { factory: string }) {
             <section>
               <div>
                 <label>PRODUCTION / WEAVING</label>
-                <h1>{overview ? "Mill overview" : "Shift planner"}</h1>
+                <h1>
+                  {page || (overview ? "Mill overview" : "Shift planner")}
+                </h1>
               </div>
               {loaded === date && (
                 <a
@@ -159,17 +237,17 @@ function App({ factory }: { factory: string }) {
                 <div>
                   <label>CAPACITY BOOKED</label>
                   <h2>{pct}%</h2>
-                  <progress max="18" value={rows.length} />
+                  <progress max={capacity * 3} value={booked.length} />
                 </div>
                 <div>
                   <label>BOOKED</label>
                   <h2>
-                    {rows.length} <em>/ 18</em>
+                    {booked.length} <em>/ {capacity * 3}</em>
                   </h2>
                 </div>
                 <div>
                   <label>OPEN SHIFTS</label>
-                  <h2>{18 - rows.length}</h2>
+                  <h2>{capacity * 3 - booked.length}</h2>
                 </div>
               </article>
             )}
@@ -193,7 +271,7 @@ function App({ factory }: { factory: string }) {
                 </b>
                 <button
                   aria-label="Next day"
-                  disabled={offset === 30 || busy}
+                  disabled={!!page || offset === 30 || busy}
                   onClick={() => move(offset + 1)}
                 >
                   <ChevronRight />
@@ -210,24 +288,40 @@ function App({ factory }: { factory: string }) {
             {slot === null && msg && <p role="alert">{msg}</p>}
             {loaded !== date ? (
               busy && <p>Loading shifts…</p>
+            ) : page && mill ? (
+              <Operations
+                page={page}
+                mill={mill}
+                rows={rows}
+                date={date}
+                save={change}
+              />
             ) : overview ? (
               <div className="summary">
                 <div>
                   <h3>Shift coverage</h3>
                   {shifts.map((shift, i) => {
-                    const count = rows.filter((r) => r.slot % 3 === i).length;
+                    const count = booked.filter((r) => r.slot % 3 === i).length;
                     return (
                       <div key={shift}>
                         <section>
                           <b>{["Morning", "Afternoon", "Night"][i]}</b>
                           <span>{shift} IST</span>
-                          <b>{count}/6</b>
+                          <b>
+                            {count}/{capacity}
+                          </b>
                         </section>
-                        <progress max={6} value={count} />
+                        <progress max={capacity} value={count} />
                       </div>
                     );
                   })}
-                  <button onClick={() => show(false)}>
+                  <button
+                    onClick={() => {
+                      open("");
+                      show(false);
+                      say("");
+                    }}
+                  >
                     Plan shifts <ChevronRight size={16} />
                   </button>
                 </div>
@@ -242,7 +336,11 @@ function App({ factory }: { factory: string }) {
                         <span>LM-0{i + 1}</span>
                         <b>{m}</b>
                         <small>
-                          {count === 3 ? "Fully booked" : 3 - count + " open"}
+                          {!ready(i)
+                            ? mill?.looms[i].status
+                            : count === 3
+                              ? "Fully booked"
+                              : 3 - count + " open"}
                         </small>
                       </section>
                     );
@@ -277,7 +375,7 @@ function App({ factory }: { factory: string }) {
                           </div>
                         ) : (
                           <button
-                            disabled={busy}
+                            disabled={busy || !ready(i) || !writable}
                             key={j}
                             aria-label={m + " " + s}
                             onClick={() => {
@@ -285,8 +383,16 @@ function App({ factory }: { factory: string }) {
                               pick(n);
                             }}
                           >
-                            <Plus size={16} />
-                            Book
+                            {!ready(i) ? (
+                              "Offline"
+                            ) : !writable ? (
+                              "Open"
+                            ) : (
+                              <>
+                                <Plus size={16} />
+                                Book
+                              </>
+                            )}
                           </button>
                         );
                       })}

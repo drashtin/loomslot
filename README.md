@@ -14,9 +14,19 @@ Open http://localhost:3000 and choose Register a factory. Use fictional data. Se
 Local development defaults to volatile memory. For persistence set MONGODB_URI with a database name. Production requires NODE_ENV=production, MONGODB_URI and a random JWT_SECRET of at least 32 characters. Serve the frontend and API together over HTTPS. Keep secrets outside Git.
 
 ## Phase 1
-Each registered email owns one isolated factory. Passwords use salted scrypt. The API derives the tenant from an eight-hour signed HttpOnly cookie. Logout clears the cookie without revoking copied tokens. The unique MongoDB index on tenant, date and slot prevents double booking. Shifts use the start date in India. There are six fixed machines and three shifts. Refresh to see updates.
+Each self-registered owner manages one isolated factory. Passwords use salted scrypt. The API derives the tenant from an eight-hour signed HttpOnly cookie. Logout clears the cookie without revoking copied tokens. The unique MongoDB index on tenant, date and slot prevents double booking. Shifts use the start date in India. There are six starter machines and three shifts. Refresh to see updates.
 
-The automated test uses memory. Before production, verify MongoDB integration, configure proxy-aware rate limiting, add email verification, session revocation and password recovery. Staff invitations and role permissions are pending.
+Tests default to memory. Set TEST_MONGODB_URI to a fresh, disposable database to run npm test against MongoDB. Test records remain. Before production, configure proxy-aware rate limiting, add email verification, session revocation and password recovery. Email invitations are pending.
 
 ## Mill overview
 Use Plan shifts to reserve a loom. Overview shows booked capacity by shift and open shifts per loom for the selected date in IST. These figures measure reservations, not physical production. Refresh to fetch other sessions’ changes.
+
+## Factory operations
+
+Owners rename the mill and create, edit or remove staff accounts. Use fictional demo accounts with unique passwords. Owners and managers maintain up to 100 machine records. Archive retired looms to preserve slot identifiers. Offline machines retain bookings but are excluded from active capacity. Keep one loom ready.
+
+Supervisors, managers and owners can schedule shifts and record today's production in metres. Workers have read access. Production bars show each shift's share of daily output. CSV includes reported metres. All dates use IST. Machine edits replace the register, so refresh before editing and avoid simultaneous edits.
+
+## Hosting
+
+The Render blueprint runs the API and frontend together on a free web service. Supply MONGODB_URI privately through Render with a dedicated Atlas database and restrict Atlas network access to the service's outbound addresses. The blueprint generates JWT_SECRET. Free services may sleep. Use demo data only.

@@ -23,7 +23,7 @@ export function validJob(b) {
     valid(b?.date) &&
     Number.isInteger(b.slot) &&
     b.slot >= 0 &&
-    b.slot < 18 &&
+    b.slot < 300 &&
     typeof b.job === "string" &&
     /^[\w .-]{2,32}$/.test(b.job.trim())
   );
