@@ -1,0 +1,288 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f6f6f2;
+  color: #202c29;
+  font:
+    15px Arial,
+    sans-serif;
+}
+header,
+section,
+strong,
+button,
+a,
+.nav,
+article,
+.grid label,
+.order {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+section {
+  justify-content: space-between;
+}
+header {
+  background: white;
+  padding: 18px max(4%, calc(50% - 500px));
+  border-bottom: 1px solid #ddd;
+}
+strong {
+  font-size: 22px;
+  letter-spacing: -1px;
+  color: #165243;
+}
+small {
+  font-size: 12px;
+  color: #33705e;
+  background: #e4f4ea;
+  padding: 6px 10px;
+  border-radius: 20px;
+}
+main {
+  width: min(92%, 1000px);
+  margin: 40px auto;
+}
+h1 {
+  font-size: clamp(29px, 5vw, 44px);
+  letter-spacing: -2px;
+  margin: 7px 0;
+}
+label {
+  font: bold 11px monospace;
+  letter-spacing: 1px;
+  color: #68726e;
+}
+button,
+a {
+  font: 600 14px Arial;
+  cursor: pointer;
+  border: 1px solid #dadeda;
+  border-radius: 9px;
+  background: white;
+  color: inherit;
+  justify-content: center;
+  padding: 12px;
+  text-decoration: none;
+}
+a,
+form button:last-child {
+  background: #174e40;
+  color: white;
+}
+button:hover,
+a:hover {
+  filter: brightness(0.93);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+article {
+  background:
+    repeating-linear-gradient(125deg, transparent 0 7px, #ffffff08 7px 9px),
+    #153d34;
+  border-radius: 18px;
+  padding: 27px 4%;
+  color: white;
+  margin: 22px 0 30px;
+  justify-content: space-between;
+}
+article div {
+  width: 28%;
+}
+article label {
+  color: #c1dcd1;
+}
+h2 {
+  margin: 7px 0;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+em {
+  font: 17px Arial;
+  color: #afccc0;
+}
+progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #cbf58c;
+}
+.nav button {
+  padding: 5px;
+}
+span,
+footer,
+p {
+  color: #64716c;
+  font-size: 14px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, minmax(0, 1.4fr));
+  background: white;
+  gap: 10px;
+  padding: 20px;
+  margin: 16px 0;
+  border: 1px solid #dee1db;
+  border-radius: 16px;
+}
+.grid label {
+  padding: 6px 0 12px;
+  justify-content: center;
+}
+.grid label:first-child {
+  justify-content: start;
+}
+.grid b {
+  padding: 8px 0;
+}
+.grid small {
+  display: block;
+  background: none;
+  padding: 0 0 4px;
+  color: #76847d;
+  font: 11px monospace;
+}
+.grid button {
+  border: 1px dashed #bfcfc8;
+  color: #497263;
+}
+.order {
+  border-radius: 9px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  font-weight: bold;
+  border-left: 4px solid;
+}
+.c0 {
+  background: #e0eee8;
+  color: #246453;
+}
+.c1 {
+  background: #eee9fb;
+  color: #604690;
+}
+.c2 {
+  background: #fff0db;
+  color: #945613;
+}
+dialog {
+  border: none;
+  border-radius: 18px;
+  padding: 28px;
+  color: inherit;
+  width: min(94%, 400px);
+}
+dialog::backdrop {
+  background: #102b2580;
+}
+input {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0 24px;
+  font-size: 16px;
+}
+@media (max-width: 600px) {
+  header span {
+    display: none;
+  }
+  main {
+    margin: 24px auto;
+    width: 96%;
+  }
+  .grid {
+    padding: 7px;
+    gap: 5px;
+  }
+  .grid button,
+  .order {
+    padding: 4px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .grid b,
+  b {
+    font-size: 13px;
+  }
+  .grid label {
+    gap: 3px;
+  }
+  label {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  article {
+    padding: 18px 3%;
+  }
+  article div:first-child {
+    width: 38%;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  span,
+  footer {
+    font-size: 12px;
+  }
+  a {
+    font-size: 12px;
+    padding: 9px;
+  }
+}
+.auth {
+  max-width: 430px;
+  background: white;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 16px 50px #17392d12;
+}
+.auth article {
+  margin: 0;
+  padding: 28px;
+  border-radius: 0;
+}
+.auth strong {
+  color: white;
+}
+.auth form {
+  padding: 30px;
+}
+.auth button {
+  width: 100%;
+  margin-top: 10px;
+}
+.auth button:first-of-type {
+  background: #165243;
+  color: white;
+}
+.auth button:last-child {
+  background: transparent;
+  color: #376955;
+  border: none;
+}
+.theme {
+  position: fixed;
+  right: 12px;
+  bottom: 14px;
+  z-index: 2;
+  border-radius: 50%;
+}
+.night {
+  background: #101a19;
+  color: #e3edea;
+  color-scheme: dark;
+}
+.night :is(.auth, header, button, .grid, dialog, input) {
+  background: #203331;
+  color: white;
+  border-color: #526460;
+}
+.night :is(label, span, footer, p, strong, .grid small) {
+  color: #b6d9ce;
+}
