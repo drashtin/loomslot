@@ -13,6 +13,7 @@ export function authController(
   const hashToken = (token: string) =>
     createHash("sha256").update(token).digest("hex");
   const signIn: RequestHandler = async (req, res) => {
+    let verificationToken: string | undefined;
     const data = credentials.safeParse(req.body);
     if (!data.success) return res.sendStatus(400);
     const { email, password, factory } = data.data;
@@ -24,12 +25,16 @@ export function authController(
     if (req.path.endsWith("register")) {
       if (!factory) return res.sendStatus(400);
       if (owner || owners.has(email)) return res.sendStatus(409);
+      verificationToken = randomBytes(32).toString("hex");
       owner = {
         email,
         factory,
         tenant: randomUUID(),
         salt,
         hash: hash.toString("hex"),
+        verified: !production,
+        verificationTokenHash: hashToken(verificationToken),
+        verificationTokenExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
       };
       if (OwnerDB) await OwnerDB.create(owner);
       else owners.set(email, owner);
@@ -47,7 +52,7 @@ export function authController(
         sameSite: "strict",
         maxAge: 28800000,
       })
-      .json({ factory: owner.factory });
+      .json({ factory: owner.factory, ...(verificationToken && !production ? { verificationToken } : {}) });
   };
   const logout: RequestHandler = async (_, res) => {
     const { email, tenant } = res.locals as { email?: string; tenant?: string };
@@ -107,5 +112,15 @@ export function authController(
     else Object.assign(owner, update);
     res.sendStatus(204);
   };
-  return { signIn, logout, forgot, reset };
+  const verify: RequestHandler = async (req, res) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    const owner = OwnerDB ? await OwnerDB.findOne({ email }) : owners.get(email);
+    const expires = owner?.verificationTokenExpires?.getTime?.() ?? 0;
+    if (!owner?.verificationTokenHash || expires < Date.now() || hashToken(token) !== owner.verificationTokenHash) return res.sendStatus(400);
+    if (OwnerDB) await OwnerDB.updateOne({ email }, { $set: { verified: true }, $unset: { verificationTokenHash: 1, verificationTokenExpires: 1 } });
+    else Object.assign(owner, { verified: true, verificationTokenHash: undefined, verificationTokenExpires: undefined });
+    res.sendStatus(204);
+  };
+  return { signIn, logout, forgot, reset, verify };
 }

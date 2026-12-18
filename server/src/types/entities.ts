@@ -9,6 +9,9 @@ export type Owner = {
   hash: string;
   resetTokenHash?: string;
   resetTokenExpires?: Date;
+  verified?: boolean;
+  verificationTokenHash?: string;
+  verificationTokenExpires?: Date;
 };
 export type Shift = {
   metres?: number;

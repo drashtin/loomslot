@@ -20,6 +20,7 @@ export function routes(
   );
   app.post("/api/forgot-password", rateLimit({ windowMs: 60000, limit: 5 }), auth.forgot);
   app.post("/api/reset-password", rateLimit({ windowMs: 60000, limit: 10 }), auth.reset);
+  app.post("/api/verify-email", rateLimit({ windowMs: 60000, limit: 10 }), auth.verify);
   app.use("/api", session(data, key));
   app.post("/api/logout", auth.logout);
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
