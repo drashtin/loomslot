@@ -118,7 +118,7 @@ export function Desk({ page, mill }: { page: string; mill: Mill }) {
       ) : (
         <>
           {page === "Activity history" && <Audit />}
-          {page === "Reports" && <Reports b={b} month={month} />}
+          {page === "Reports" && <Reports b={b} month={month} looms={mill.looms.map(x => x.name)} />}
           {page === "Customers" && <Customers {...props} />}
           {page === "Orders" && <Orders {...props} />}
           {page === "Inventory" && <Inventory {...props} />}
