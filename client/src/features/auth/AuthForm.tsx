@@ -21,6 +21,7 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
       if (r.ok && isRegister) {
         const data = await r.json();
         if (data.verificationToken) { notify(`Demo verification token: ${data.verificationToken}`); setMode("verify"); }
+        else if (data.verificationRequired) { notify("Check your email to verify this account before signing in."); setMode("verify"); }
         else set(data.factory);
       } else if (r.ok && mode === "login") set((await r.json()).factory);
       else if (r.ok && mode === "forgot") {

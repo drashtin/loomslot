@@ -54,7 +54,7 @@ export function authController(
         sameSite: "strict",
         maxAge: 28800000,
       })
-      .json({ factory: owner.factory, ...(verificationToken && !production ? { verificationToken } : {}) });
+      .json({ factory: owner.factory, ...(verificationToken && !production ? { verificationToken } : {}), ...(production && owner.verified === false ? { verificationRequired: true } : {}) });
   };
   const logout: RequestHandler = async (_, res) => {
     const { email, tenant } = res.locals as { email?: string; tenant?: string };

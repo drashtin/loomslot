@@ -23,7 +23,7 @@ export function routes(
   app.post("/api/reset-password", rateLimit({ windowMs: 60000, limit: 10 }), auth.reset);
   app.post("/api/verify-email", rateLimit({ windowMs: 60000, limit: 10 }), auth.verify);
   app.post("/api/resend-verification", rateLimit({ windowMs: 60000, limit: 5 }), auth.resend);
-  app.use("/api", session(data, key));
+  app.use("/api", session(data, key, production));
   app.post("/api/logout", auth.logout);
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
   const factory = factoryController(data);

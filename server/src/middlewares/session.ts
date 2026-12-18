@@ -5,6 +5,7 @@ import type { RequestHandler } from "express";
 export function session(
   { owners, OwnerDB }: Database,
   key: Buffer,
+  production = false,
 ): RequestHandler {
   return async (req, res, next) => {
     try {
@@ -21,6 +22,8 @@ export function session(
         : owners.get(email);
       if (!user || user.tenant !== tenant || user.salt !== payload.version)
         return res.sendStatus(401);
+      if (production && user.verified === false)
+        return res.status(403).json({ code: "EMAIL_VERIFICATION_REQUIRED" });
       res.locals.email = email;
       const mill = user.role
         ? OwnerDB
