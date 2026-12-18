@@ -147,4 +147,5 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
   );
   assert.equal((await request("/workspace", staff)).status, 401);
   assert.equal((await request("/logout", a, {})).status, 204);
+  assert.equal((await request("/workspace", a)).status, 401);
 });

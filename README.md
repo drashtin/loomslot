@@ -16,7 +16,11 @@ Open http://localhost:3000 and choose Register a factory. Use fictional data. Se
 Local development defaults to volatile memory. For persistence set MONGODB_URI with a database name. Production requires NODE_ENV=production, MONGODB_URI and a random JWT_SECRET of at least 32 characters. Serve the frontend and API together over HTTPS. Keep secrets outside Git.
 
 ## Phase 1
-Each self-registered owner manages one isolated factory. Passwords use salted scrypt. The API derives the tenant from an eight-hour signed HttpOnly cookie. Logout clears the cookie without revoking copied tokens. The unique MongoDB index on tenant, date and slot prevents double booking. Shifts use the start date in India. There are six starter machines and three shifts. Refresh to see updates.
+Each self-registered owner manages one isolated factory. Passwords use salted scrypt. The API derives the tenant from an eight-hour signed HttpOnly cookie. Logout clears the cookie and rotates the user's session version, revoking copied tokens. The unique MongoDB index on tenant, date and slot prevents double booking. Shifts use the start date in India. There are six starter machines and three shifts. Refresh to see updates.
+
+## Phase 5
+
+Phase 5 begins with production hardening. Session revocation is now active on logout. The next milestones are password recovery, email verification, audit history and richer date-range reports.
 
 Tests default to memory. Set TEST_MONGODB_URI to a fresh, disposable database to run npm test against MongoDB. Test records remain. Before production, configure proxy-aware rate limiting, add email verification, session revocation and password recovery. Email invitations are pending.
 

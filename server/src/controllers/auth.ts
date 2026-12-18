@@ -47,7 +47,19 @@ export function authController(
       })
       .json({ factory: owner.factory });
   };
-  const logout: RequestHandler = (_, res) =>
+  const logout: RequestHandler = async (_, res) => {
+    const { email, tenant } = res.locals as { email?: string; tenant?: string };
+    // Rotating the session version revokes this user's existing tokens,
+    // including copied cookies, while preserving their password hash.
+    if (email && tenant) {
+      const salt = randomUUID();
+      if (OwnerDB) await OwnerDB.updateOne({ email, tenant }, { salt });
+      else {
+        const user = owners.get(email);
+        if (user?.tenant === tenant) user.salt = salt;
+      }
+    }
     res.clearCookie("session").sendStatus(204);
+  };
   return { signIn, logout };
 }

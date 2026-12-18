@@ -21,6 +21,7 @@ export function session(
         : owners.get(email);
       if (!user || user.tenant !== tenant || user.salt !== payload.version)
         return res.sendStatus(401);
+      res.locals.email = email;
       const mill = user.role
         ? OwnerDB
           ? await OwnerDB.findOne({ tenant, role: { $exists: false } }).lean()

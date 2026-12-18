@@ -18,9 +18,8 @@ export function routes(
     rateLimit({ windowMs: 60000, limit: 15 }),
     auth.signIn,
   );
-  app.post("/api/logout", auth.logout);
-
   app.use("/api", session(data, key));
+  app.post("/api/logout", auth.logout);
   app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
   const factory = factoryController(data);
   app.get("/api/workspace", factory.workspace);

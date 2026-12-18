@@ -27,4 +27,4 @@ An owner submits a sales order in client/src/features/orders/Orders.tsx. The ent
 
 Render uses the repository root. Run npm ci, npm run build and npm start. Express serves the Vite bundle and API together. The local root .env is optional. Render supplies its own environment variables. Keep credentials out of client code, especially VITE_ variables.
 
-Existing Owner, Shift and Ledger model names, collection keys and API paths remain unchanged. No data migration is needed. server/src/sockets is reserved for future work. There is no WebSocket service.
+Existing Owner, Shift and Ledger model names, collection keys and API paths remain unchanged. No data migration is needed. Logout rotates the user's session version, revoking copied cookies without changing the password. server/src/sockets is reserved for future work. There is no WebSocket service.
