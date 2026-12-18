@@ -1,93 +1,46 @@
 import { useState } from "react";
 import { Layers } from "lucide-react";
 import { post } from "../../services/api.ts";
+
+type Mode = "login" | "register" | "forgot" | "reset";
+
 export function AuthForm({ set }: { set: (name: string) => void }) {
-  const [register, toggle] = useState(false),
-    [forgot, setForgot] = useState(false),
-    [error, warn] = useState(""),
-    [busy, lock] = useState(false);
-  return (
-    <main className="auth">
-      <article>
-        <strong>
-          <Layers /> LoomSlot
-        </strong>
-        <label>MILL OPERATIONS</label>
-      </article>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          lock(true);
-          try {
-            const r = await post(
-              forgot ? "forgot-password" : register ? "register" : "login",
-              Object.fromEntries(new FormData(e.currentTarget)),
-            );
-            if (r.ok && forgot) {
-              const data = await r.json().catch(() => ({}));
-              warn(data.resetToken ? `Demo reset token: ${data.resetToken}` : "If the account exists, reset instructions are ready.");
-            } else if (r.ok) set((await r.json()).factory);
-            else
-              warn(
-                r.status === 409
-                  ? "Email already registered."
-                  : r.status === 429
-                    ? "Try again in one minute."
-                    : "Check your details and try again.",
-              );
-          } catch {
-            warn("Connection failed.");
-          } finally {
-            lock(false);
-          }
-        }}
-      >
-        <h2>{forgot ? "Reset your password" : register ? "Create your mill" : "Welcome back"}</h2>
-        <p>
-          {forgot
-            ? "Enter your email to request a password reset token."
-            : register
-            ? "Set up your factory owner account."
-            : "Sign in to plan your production shifts."}
-        </p>
-        {register && !forgot && (
-          <label>
-            FACTORY NAME
-            <input required name="factory" minLength={2} maxLength={50} />
-          </label>
-        )}
-        <label>
-          EMAIL
-          <input type="email" name="email" required />
-        </label>
-        {!forgot && <label>
-          PASSWORD
-          <input
-            type="password"
-            name="password"
-            placeholder="At least 10 characters"
-            minLength={10}
-            maxLength={128}
-            required
-          />
-        </label>}
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>
-          {forgot ? "Request reset" : register ? "Create account" : "Sign in"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setForgot(!forgot);
-            toggle(false);
-            warn("");
-          }}
-        >
-          {forgot ? "Back to sign in" : "Forgot password?"}
-        </button>
-        {!forgot && <button type="button" onClick={() => { toggle(!register); warn(""); }}> {register ? "Back to sign in" : "Register a factory"}</button>}
-        <footer>Portfolio demo · Use fictional business data only.</footer>
-      </form>
-    </main>
-  );
+  const [mode, setMode] = useState<Mode>("login");
+  const [error, warn] = useState("");
+  const [notice, notify] = useState("");
+  const [busy, lock] = useState(false);
+  const isRegister = mode === "register";
+  const isRecovery = mode === "forgot" || mode === "reset";
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); lock(true); warn(""); notify("");
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      const path = isRegister ? "register" : mode === "login" ? "login" : mode === "forgot" ? "forgot-password" : "reset-password";
+      const r = await post(path, body);
+      if (r.ok && (mode === "login" || isRegister)) set((await r.json()).factory);
+      else if (r.ok && mode === "forgot") {
+        const data = await r.json().catch(() => ({}));
+        notify(data.resetToken ? `Demo token: ${data.resetToken}` : "If the account exists, reset instructions are ready."); setMode("reset");
+      } else if (r.ok) { notify("Password updated. You can sign in with the new password."); setMode("login"); }
+      else warn(r.status === 429 ? "Try again in one minute." : "Check the entered details.");
+    } catch { warn("Connection failed."); } finally { lock(false); }
+  }
+  const title = isRegister ? "Create your mill" : mode === "forgot" ? "Reset your password" : mode === "reset" ? "Choose a new password" : "Welcome back";
+  return <main className="auth">
+    <article><strong><Layers /> LoomSlot</strong><label>MILL OPERATIONS</label></article>
+    <form onSubmit={submit}>
+      <h2>{title}</h2><p>{isRecovery ? "Use the secure reset flow for your account." : isRegister ? "Set up your factory owner account." : "Sign in to plan your production shifts."}</p>
+      {isRegister && <label>FACTORY NAME<input required name="factory" minLength={2} maxLength={50} /></label>}
+      <label>EMAIL<input type="email" name="email" required /></label>
+      {mode === "reset" && <label>RESET TOKEN<input name="token" required autoComplete="one-time-code" /></label>}
+      {mode !== "forgot" && <label>{mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}<input type="password" name="password" placeholder="At least 10 characters" minLength={10} maxLength={128} required /></label>}
+      {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+      <button disabled={busy}>{mode === "forgot" ? "Request reset" : mode === "reset" ? "Update password" : isRegister ? "Create account" : "Sign in"}</button>
+      {mode === "login" && <><button type="button" onClick={() => setMode("forgot")}>Forgot password?</button><button type="button" onClick={() => setMode("register")}>Register a factory</button></>}
+      {mode === "forgot" && <button type="button" onClick={() => setMode("reset")}>I already have a reset token</button>}
+      {mode !== "login" && <button type="button" onClick={() => setMode("login")}>Back to sign in</button>}
+      <footer>Portfolio demo · Use fictional business data only.</footer>
+    </form>
+  </main>;
 }
