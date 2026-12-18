@@ -20,7 +20,7 @@ Each self-registered owner manages one isolated factory. Passwords use salted sc
 
 ## Phase 5
 
-Phase 5 begins with production hardening. Session revocation is now active on logout. The next milestones are password recovery, email verification, audit history and richer date-range reports.
+Phase 5 production hardening is active. Session revocation, password recovery, email verification tokens, owner audit history and monthly reports are available. Email delivery still needs a provider before production account verification is enforced.
 
 Tests default to memory. Set TEST_MONGODB_URI to a fresh, disposable database to run npm test against MongoDB. Test records remain. Before production, configure proxy-aware rate limiting, add email verification, session revocation and password recovery. Email invitations are pending.
 
