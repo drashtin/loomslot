@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Layers } from "lucide-react";
 import { post } from "../../services/api.ts";
 
-type Mode = "login" | "register" | "forgot" | "reset";
+type Mode = "login" | "register" | "forgot" | "reset" | "verify";
 
 export function AuthForm({ set }: { set: (name: string) => void }) {
   const [mode, setMode] = useState<Mode>("login");
@@ -16,27 +16,33 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
     e.preventDefault(); lock(true); warn(""); notify("");
     const body = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const path = isRegister ? "register" : mode === "login" ? "login" : mode === "forgot" ? "forgot-password" : "reset-password";
+      const path = isRegister ? "register" : mode === "login" ? "login" : mode === "forgot" ? "forgot-password" : mode === "reset" ? "reset-password" : "verify-email";
       const r = await post(path, body);
-      if (r.ok && (mode === "login" || isRegister)) set((await r.json()).factory);
+      if (r.ok && isRegister) {
+        const data = await r.json();
+        if (data.verificationToken) { notify(`Demo verification token: ${data.verificationToken}`); setMode("verify"); }
+        else set(data.factory);
+      } else if (r.ok && mode === "login") set((await r.json()).factory);
       else if (r.ok && mode === "forgot") {
         const data = await r.json().catch(() => ({}));
         notify(data.resetToken ? `Demo token: ${data.resetToken}` : "If the account exists, reset instructions are ready."); setMode("reset");
-      } else if (r.ok) { notify("Password updated. You can sign in with the new password."); setMode("login"); }
+      } else if (r.ok && mode === "verify") { notify("Email verified. You can sign in now."); setMode("login"); }
+      else if (r.ok) { notify("Password updated. You can sign in with the new password."); setMode("login"); }
       else warn(r.status === 429 ? "Try again in one minute." : "Check the entered details.");
     } catch { warn("Connection failed."); } finally { lock(false); }
   }
-  const title = isRegister ? "Create your mill" : mode === "forgot" ? "Reset your password" : mode === "reset" ? "Choose a new password" : "Welcome back";
+  const title = isRegister ? "Create your mill" : mode === "forgot" ? "Reset your password" : mode === "reset" ? "Choose a new password" : mode === "verify" ? "Verify your email" : "Welcome back";
   return <main className="auth">
     <article><strong><Layers /> LoomSlot</strong><label>MILL OPERATIONS</label></article>
     <form onSubmit={submit}>
       <h2>{title}</h2><p>{isRecovery ? "Use the secure reset flow for your account." : isRegister ? "Set up your factory owner account." : "Sign in to plan your production shifts."}</p>
       {isRegister && <label>FACTORY NAME<input required name="factory" minLength={2} maxLength={50} /></label>}
       <label>EMAIL<input type="email" name="email" required /></label>
+      {mode === "verify" && <label>VERIFICATION TOKEN<input name="token" required autoComplete="one-time-code" /></label>}
       {mode === "reset" && <label>RESET TOKEN<input name="token" required autoComplete="one-time-code" /></label>}
       {mode !== "forgot" && <label>{mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}<input type="password" name="password" placeholder="At least 10 characters" minLength={10} maxLength={128} required /></label>}
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-      <button disabled={busy}>{mode === "forgot" ? "Request reset" : mode === "reset" ? "Update password" : isRegister ? "Create account" : "Sign in"}</button>
+      <button disabled={busy}>{mode === "forgot" ? "Request reset" : mode === "reset" ? "Update password" : mode === "verify" ? "Verify email" : isRegister ? "Create account" : "Sign in"}</button>
       {mode === "login" && <><button type="button" onClick={() => setMode("forgot")}>Forgot password?</button><button type="button" onClick={() => setMode("register")}>Register a factory</button></>}
       {mode === "forgot" && <button type="button" onClick={() => setMode("reset")}>I already have a reset token</button>}
       {mode !== "login" && <button type="button" onClick={() => setMode("login")}>Back to sign in</button>}
