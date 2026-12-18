@@ -661,3 +661,12 @@ summary {
   margin: 14px 0;
   font-size: 12px;
 }
+@media (max-width: 720px) {
+  .content main { padding: 18px 14px; }
+  .content main > section:first-child { gap: 12px; align-items: flex-start; }
+  .summary { grid-template-columns: 1fr !important; }
+  .summary > div { min-width: 0; }
+  .tools { flex-wrap: wrap; }
+  .tools input { flex: 1 1 140px; }
+  .desk { padding: 12px; }
+}

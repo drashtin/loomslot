@@ -160,6 +160,7 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
   const fresh = await request("/login", "", { ...owner, password: "new-owner-pass" });
   const freshCookie = cookie(fresh);
   assert.equal(fresh.status, 200);
+  assert.equal((await request("/resend-verification", "", { email: owner.email })).status, 204);
   assert.equal((await request("/reset-password", "", {
     email: owner.email,
     token: resetToken,
