@@ -1,5 +1,7 @@
 # LoomSlot
 English textile shift planner for factory owners. React, Vite, TypeScript, Express, Mongoose and Zod.
+See the [architecture guide](docs/architecture.md) for the client, server and shared npm workspaces. Use the root commands below. For frontend hot reload, keep npm start running on port 3000 and run npm run dev in a second terminal. The Vite development server proxies API requests to Express.
+
 
 ## Local setup
 Use Node 24.12+ and run

@@ -1,0 +1,40 @@
+import { rateLimit } from "express-rate-limit";
+import type { Database } from "../config/database.ts";
+import { authController } from "../controllers/auth.ts";
+import { factoryController } from "../controllers/factory.ts";
+import { ledgerController } from "../controllers/ledger.ts";
+import { shiftsController } from "../controllers/shifts.ts";
+import type { Express } from "express";
+import { session } from "../middlewares/session.ts";
+export function routes(
+  app: Express,
+  data: Database,
+  key: Buffer,
+  production: boolean,
+) {
+  const auth = authController(data, key, production);
+  app.post(
+    ["/api/login", "/api/register"],
+    rateLimit({ windowMs: 60000, limit: 15 }),
+    auth.signIn,
+  );
+  app.post("/api/logout", auth.logout);
+
+  app.use("/api", session(data, key));
+  app.get("/api/me", (_, res) => res.json({ factory: res.locals.factory }));
+  const factory = factoryController(data);
+  app.get("/api/workspace", factory.workspace);
+  app.post("/api/team", factory.addMember);
+  app.post("/api/member", factory.editMember);
+  app.post("/api/settings", factory.settings);
+
+  const ledger = ledgerController(data);
+  app.get("/api/books", ledger.getBook);
+  app.post("/api/books", ledger.saveBook);
+
+  // The date parameter must follow named GET routes.
+  const shifts = shiftsController(data);
+  app.post("/api/output", shifts.output);
+  app.get("/api/:date", shifts.list);
+  app.post("/api", shifts.reserve);
+}

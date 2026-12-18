@@ -1,5 +1,5 @@
-import { create } from "./server.ts";
-import { day } from "./model.mjs";
+import { create } from "../src/app.ts";
+import { day } from "../../shared/model.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 test("owner authentication, isolation and reservation conflicts", async (t) => {
