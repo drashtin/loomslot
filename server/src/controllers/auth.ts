@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { credentials } from "../validators/accounts.ts";
 import { derive } from "../utils/password.ts";
 import type { RequestHandler } from "express";
+import { sendMail } from "../services/email.ts";
 export function authController(
   data: Database,
   key: Buffer,
@@ -38,6 +39,7 @@ export function authController(
       };
       if (OwnerDB) await OwnerDB.create(owner);
       else owners.set(email, owner);
+      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification token is ${verificationToken}. It expires in 24 hours.` }).catch(() => undefined);
     } else if (!owner || !timingSafeEqual(hash, Buffer.from(owner.hash, "hex")))
       return res.sendStatus(401);
     const token = await new SignJWT({ email, version: owner.salt })
@@ -84,6 +86,7 @@ export function authController(
     };
     if (OwnerDB) await OwnerDB.updateOne({ email }, update);
     else Object.assign(owner, update);
+    await sendMail({ to: email, subject: "Reset your LoomSlot password", text: `Your LoomSlot password reset token is ${token}. It expires in 30 minutes.` }).catch(() => undefined);
     res.status(200).json({
       message: "If the account exists, reset instructions are ready.",
       // A mail provider can replace this in production. Keeping the token in
@@ -122,5 +125,16 @@ export function authController(
     else Object.assign(owner, { verified: true, verificationTokenHash: undefined, verificationTokenExpires: undefined });
     res.sendStatus(204);
   };
-  return { signIn, logout, forgot, reset, verify };
+  const resend: RequestHandler = async (req, res) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const owner = OwnerDB ? await OwnerDB.findOne({ email }) : owners.get(email);
+    if (owner && !owner.verified) {
+      const token = randomBytes(32).toString("hex");
+      const update = { verificationTokenHash: hashToken(token), verificationTokenExpires: new Date(Date.now() + 24 * 60 * 60 * 1000) };
+      if (OwnerDB) await OwnerDB.updateOne({ email }, update); else Object.assign(owner, update);
+      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification token is ${token}. It expires in 24 hours.` }).catch(() => undefined);
+    }
+    res.sendStatus(204);
+  };
+  return { signIn, logout, forgot, reset, verify, resend };
 }
