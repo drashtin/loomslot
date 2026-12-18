@@ -66,6 +66,16 @@ export async function create(uri?: string) {
   );
   await Promise.all([OwnerDB?.init(), ShiftDB?.init()]);
   app.locals.db = db;
+  app.get("/healthz", async (_, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!db) return res.json({ storage: "memory" });
+    try {
+      await db.db!.command({ ping: 1 }, { timeoutMS: 3000 });
+      res.json({ storage: "mongodb" });
+    } catch {
+      res.sendStatus(503);
+    }
+  });
   app.use(cookies(), express.json({ limit: "4kb" }));
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");

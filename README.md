@@ -30,3 +30,5 @@ Supervisors, managers and owners can schedule shifts and record today's producti
 ## Hosting
 
 The Render blueprint runs the API and frontend together on a free web service. Supply MONGODB_URI privately through Render with a dedicated Atlas database and restrict Atlas network access to the service's outbound addresses. The blueprint generates JWT_SECRET. Free services may sleep. Use demo data only.
+
+npm start loads an optional private .env file. Hosting environment variables take precedence. GET /healthz identifies memory mode or pings MongoDB and returns HTTP 503 on failure. Never use the application database for TEST_MONGODB_URI.

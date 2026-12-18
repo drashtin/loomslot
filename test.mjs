@@ -15,6 +15,8 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+  const health = await fetch("http://localhost:" + server.address().port + "/healthz");
+  assert.deepEqual(await health.json(), { storage: process.env.TEST_MONGODB_URI ? "mongodb" : "memory" });
   const owner = {
     factory: "Mill A",
     email: "a@example.com",
