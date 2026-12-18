@@ -4,6 +4,7 @@ import {
   Wallet,
   Contact,
   CalendarCheck,
+  History,
 } from "lucide-react";
 export const sections = {
   Customers: Contact,
@@ -11,4 +12,5 @@ export const sections = {
   Inventory: Boxes,
   Payroll: CalendarCheck,
   Expenses: Wallet,
+  "Activity history": History,
 };

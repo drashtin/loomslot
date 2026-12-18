@@ -9,6 +9,7 @@ import { useState, useEffect } from "react";
 import { Printer } from "lucide-react";
 import type { Book } from "../../../shared/books.ts";
 import { day } from "../../../shared/model.mjs";
+import { Audit } from "../features/audit/Audit.tsx";
 import type { Mill } from "../types/mill.ts";
 export type DeskProps = ReturnType<typeof entries> & {
   mill: Mill;
@@ -115,6 +116,7 @@ export function Desk({ page, mill }: { page: string; mill: Mill }) {
         </>
       ) : (
         <>
+          {page === "Activity history" && <Audit />}
           {page === "Customers" && <Customers {...props} />}
           {page === "Orders" && <Orders {...props} />}
           {page === "Inventory" && <Inventory {...props} />}
