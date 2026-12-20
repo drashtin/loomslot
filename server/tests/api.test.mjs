@@ -168,4 +168,5 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
   })).status, 400);
   assert.equal((await request("/logout", freshCookie, {})).status, 204);
   assert.equal((await request("/workspace", freshCookie)).status, 401);
+  assert.equal((await request("/login", "", { ...owner, password: "new-owner-pass" })).status, 200);
 });

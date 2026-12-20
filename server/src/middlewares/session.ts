@@ -20,7 +20,7 @@ export function session(
       const user = OwnerDB
         ? await OwnerDB.findOne({ email, tenant }).lean()
         : owners.get(email);
-      if (!user || user.tenant !== tenant || user.salt !== payload.version)
+      if (!user || user.tenant !== tenant || (user.sessionVersion ?? user.salt) !== payload.version)
         return res.sendStatus(401);
       if (production && user.verified === false)
         return res.status(403).json({ code: "EMAIL_VERIFICATION_REQUIRED" });

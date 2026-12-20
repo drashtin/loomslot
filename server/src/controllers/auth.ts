@@ -42,7 +42,7 @@ export function authController(
       await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification token is ${verificationToken}. It expires in 24 hours.` }).catch(() => undefined);
     } else if (!owner || !timingSafeEqual(hash, Buffer.from(owner.hash, "hex")))
       return res.sendStatus(401);
-    const token = await new SignJWT({ email, version: owner.salt })
+    const token = await new SignJWT({ email, version: owner.sessionVersion ?? owner.salt })
       .setSubject(owner.tenant)
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("8h")
@@ -61,11 +61,11 @@ export function authController(
     // Rotating the session version revokes this user's existing tokens,
     // including copied cookies, while preserving their password hash.
     if (email && tenant) {
-      const salt = randomUUID();
-      if (OwnerDB) await OwnerDB.updateOne({ email, tenant }, { salt });
+      const sessionVersion = randomUUID();
+      if (OwnerDB) await OwnerDB.updateOne({ email, tenant }, { sessionVersion });
       else {
         const user = owners.get(email);
-        if (user?.tenant === tenant) user.salt = salt;
+        if (user?.tenant === tenant) user.sessionVersion = sessionVersion;
       }
     }
     res.clearCookie("session").sendStatus(204);
@@ -110,7 +110,7 @@ export function authController(
       return res.sendStatus(400);
     const salt = randomUUID();
     const hash = ((await derive(password, salt, 64)) as Buffer).toString("hex");
-    const update = { salt, hash, resetTokenHash: undefined, resetTokenExpires: undefined };
+    const update = { salt, hash, sessionVersion: randomUUID(), resetTokenHash: undefined, resetTokenExpires: undefined };
     if (OwnerDB) await OwnerDB.updateOne({ email }, { $set: update, $unset: { resetTokenHash: 1, resetTokenExpires: 1 } });
     else Object.assign(owner, update);
     res.sendStatus(204);

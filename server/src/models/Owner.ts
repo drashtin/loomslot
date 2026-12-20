@@ -12,6 +12,7 @@ export function defineOwner(db: mongoose.Connection | null) {
       factory: String,
       salt: String,
       hash: String,
+      sessionVersion: String,
       resetTokenHash: String,
       resetTokenExpires: Date,
       verified: { type: Boolean, default: false },

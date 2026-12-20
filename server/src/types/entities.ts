@@ -7,6 +7,7 @@ export type Owner = {
   tenant: string;
   salt: string;
   hash: string;
+  sessionVersion?: string;
   resetTokenHash?: string;
   resetTokenExpires?: Date;
   verified?: boolean;
