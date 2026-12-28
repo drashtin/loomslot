@@ -79,7 +79,10 @@ export function authController(
       : owners.get(email);
     const message = "If the account exists, a password reset email has been requested. Check your inbox and spam folder.";
     // Keep the public status and message independent of account existence.
-    if (!owner) return res.status(200).json({ message });
+    if (!owner) {
+      console.info("[auth] reset_skipped_account_not_found");
+      return res.status(200).json({ message });
+    }
     const token = randomBytes(32).toString("hex");
     const update = {
       resetTokenHash: hashToken(token),
