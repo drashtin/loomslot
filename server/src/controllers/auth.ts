@@ -77,8 +77,9 @@ export function authController(
     const owner = OwnerDB
       ? await OwnerDB.findOne({ email })
       : owners.get(email);
-    // Always return the same status so account existence cannot be enumerated.
-    if (!owner) return res.sendStatus(204);
+    const message = "If the account exists, a password reset email has been requested. Check your inbox and spam folder.";
+    // Keep the public status and message independent of account existence.
+    if (!owner) return res.status(200).json({ message });
     const token = randomBytes(32).toString("hex");
     const update = {
       resetTokenHash: hashToken(token),
@@ -88,7 +89,7 @@ export function authController(
     else Object.assign(owner, update);
     await sendMail({ to: email, subject: "Reset your LoomSlot password", text: `Your LoomSlot password reset token is ${token}. It expires in 30 minutes.` }).catch(() => undefined);
     res.status(200).json({
-      message: "If the account exists, reset instructions are ready.",
+      message,
       // A mail provider can replace this in production. Keeping the token in
       // local mode makes the free portfolio demo fully testable.
       ...(production ? {} : { resetToken: token }),

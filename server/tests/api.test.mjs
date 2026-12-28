@@ -148,7 +148,11 @@ test("owner authentication, isolation and reservation conflicts", async (t) => {
   assert.equal((await request("/workspace", staff)).status, 401);
   const forgot = await request("/forgot-password", "", { email: owner.email });
   assert.equal(forgot.status, 200);
-  const resetToken = (await forgot.json()).resetToken;
+  const recovery = await forgot.json();
+  const resetToken = recovery.resetToken;
+  const missingRecovery = await request("/forgot-password", "", { email: "missing-account@example.invalid" });
+  assert.equal(missingRecovery.status, forgot.status);
+  assert.deepEqual(await missingRecovery.json(), { message: recovery.message });
   assert.equal(
     (await request("/reset-password", "", {
       email: owner.email,

@@ -12,6 +12,9 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
   const [email, setEmail] = useState("");
   const isRegister = mode === "register";
   const isRecovery = mode === "forgot" || mode === "reset";
+  function navigate(next: Mode) {
+    warn(""); notify(""); setMode(next);
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); lock(true); warn(""); notify("");
@@ -31,7 +34,7 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
       }
       else if (r.ok && mode === "forgot") {
         const data = await r.json().catch(() => ({}));
-        notify(data.resetToken ? `Demo token: ${data.resetToken}` : "If the account exists, reset instructions are ready."); setMode("reset");
+        notify(data.resetToken ? `Demo token: ${data.resetToken}` : "If the account exists, a password reset email has been requested. Check your inbox and spam folder."); setMode("reset");
       } else if (r.ok && mode === "verify") { notify("Email verified. You can sign in now."); setMode("login"); }
       else if (r.ok) { notify("Password updated. You can sign in with the new password."); setMode("login"); }
       else warn(r.status === 429 ? "Try again in one minute." : "Check the entered details.");
@@ -49,10 +52,10 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
       {mode !== "forgot" && mode !== "verify" && <label>{mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}<input type="password" name="password" placeholder="At least 10 characters" minLength={10} maxLength={128} required /></label>}
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
       <button disabled={busy}>{mode === "forgot" ? "Request reset" : mode === "reset" ? "Update password" : mode === "verify" ? "Verify email" : isRegister ? "Create account" : "Sign in"}</button>
-      {mode === "login" && <><button type="button" onClick={() => setMode("forgot")}>Forgot password?</button><button type="button" onClick={() => setMode("register")}>Register a factory</button></>}
-      {mode === "forgot" && <button type="button" onClick={() => setMode("reset")}>I already have a reset token</button>}
+      {mode === "login" && <><button type="button" disabled={busy} onClick={() => navigate("forgot")}>Forgot password?</button><button type="button" disabled={busy} onClick={() => navigate("register")}>Register a factory</button></>}
+      {mode === "forgot" && <button type="button" disabled={busy} onClick={() => navigate("reset")}>I already have a reset token</button>}
       {mode === "verify" && <button type="button" disabled={busy || !email} onClick={async () => { lock(true); try { const r = await post("resend-verification", { email }); notify(r.ok ? "If verification is needed, a new email has been requested. Check your inbox and spam folder." : "Unable to resend verification email."); } catch { warn("Connection failed. Please retry."); } finally { lock(false); } }}>Resend verification email</button>}
-      {mode !== "login" && <button type="button" onClick={() => setMode("login")}>Back to sign in</button>}
+      {mode !== "login" && <button type="button" disabled={busy} onClick={() => navigate("login")}>Back to sign in</button>}
       <footer>Portfolio demo · Use fictional business data only.</footer>
     </form>
   </main>;
