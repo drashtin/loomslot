@@ -15,9 +15,11 @@ export function defineOwner(db: mongoose.Connection | null) {
       sessionVersion: String,
       resetTokenHash: String,
       resetTokenExpires: Date,
+      resetAttempts: Number,
       verified: { type: Boolean, default: false },
       verificationTokenHash: String,
       verificationTokenExpires: Date,
+      verificationAttempts: Number,
     }),
   );
 }

@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import { randomUUID } from "node:crypto";
+import { database } from "../src/config/database.ts";
+import { authController } from "../src/controllers/auth.ts";
+
+test("OTP format, attempt limits, expiry, replacement and single use", async (t) => {
+  const data = await database(process.env.TEST_MONGODB_URI);
+  const app = express();
+  app.use(express.json());
+  const auth = authController(data, Buffer.alloc(32, 1), false);
+  for (const [path, handler] of Object.entries({register: auth.signIn, forgot: auth.forgot, reset: auth.reset, verify: auth.verify})) app.post(`/${path}`, handler);
+  const server = app.listen(0);
+  t.after(async () => { server.close(); await data.db?.close(); });
+  const request = (path, body) => fetch(`http://localhost:${server.address().port}/${path}`, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
+  const email = `otp-${randomUUID()}@example.invalid`;
+  const registration = await (await request("register", {email, factory: "OTP Test", password: "example-password"})).json();
+  assert.match(registration.verificationToken, /^\d{6}$/);
+  assert.equal((await request("verify", {email, token: registration.verificationToken})).status, 204);
+  assert.equal((await request("verify", {email, token: registration.verificationToken})).status, 400);
+  const issue = async () => (await (await request("forgot", {email})).json()).resetToken;
+  let token = await issue();
+  assert.match(token, /^\d{6}$/);
+  const wrong = token === "000000" ? "000001" : "000000";
+  for (let i = 0; i < 5; i++) assert.equal((await request("reset", {email, token: wrong, password: "changed-password"})).status, 400);
+  assert.equal((await request("reset", {email, token, password: "changed-password"})).status, 400);
+  token = await issue();
+  if (data.OwnerDB) await data.OwnerDB.updateOne({email}, {resetTokenExpires: new Date(0)});
+  else data.owners.get(email).resetTokenExpires = new Date(0);
+  assert.equal((await request("reset", {email, token, password: "changed-password"})).status, 400);
+  token = await issue();
+  const results = await Promise.all([1,2].map(() => request("reset", {email, token, password: "changed-password"})));
+  assert.deepEqual(results.map(r => r.status).sort(), [204,400]);
+  assert.equal((await request("reset", {email, token, password: "changed-password"})).status, 400);
+});

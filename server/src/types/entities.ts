@@ -10,9 +10,11 @@ export type Owner = {
   sessionVersion?: string;
   resetTokenHash?: string;
   resetTokenExpires?: Date;
+  resetAttempts?: number;
   verified?: boolean;
   verificationTokenHash?: string;
   verificationTokenExpires?: Date;
+  verificationAttempts?: number;
 };
 export type Shift = {
   metres?: number;

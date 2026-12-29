@@ -1,6 +1,6 @@
 import type { Database } from "../config/database.ts";
 import { SignJWT } from "jose";
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { credentials } from "../validators/accounts.ts";
 import { derive } from "../utils/password.ts";
 import type { RequestHandler } from "express";
@@ -12,7 +12,21 @@ export function authController(
 ) {
   const { owners, OwnerDB } = data;
   const hashToken = (token: string) =>
-    createHash("sha256").update(token).digest("hex");
+    createHmac("sha256", key).update(token).digest("hex");
+  const otp = () => randomInt(0, 1000000).toString().padStart(6, "0");
+  const expiresAt = () => new Date(Date.now() + 10 * 60 * 1000);
+  async function checkOtp(email: string, token: string, purpose: "reset" | "verification") {
+    if (!/^\d{6}$/.test(token)) return null;
+    const hashField = `${purpose}TokenHash` as const;
+    const expiryField = `${purpose}TokenExpires` as const;
+    const attemptsField = `${purpose}Attempts` as const;
+    const owner = OwnerDB
+      ? await OwnerDB.findOneAndUpdate({ email, [hashField]: { $exists: true }, [expiryField]: { $gt: new Date() }, [attemptsField]: { $lt: 5 } }, { $inc: { [attemptsField]: 1 } }).lean()
+      : owners.get(email);
+    if (!owner || !owner[hashField] || (owner[expiryField]?.getTime() ?? 0) <= Date.now() || (owner[attemptsField] ?? 5) >= 5) return null;
+    if (!OwnerDB) owner[attemptsField] = (owner[attemptsField] ?? 0) + 1;
+    return owner[hashField] === hashToken(token) ? owner : null;
+  }
   const signIn: RequestHandler = async (req, res) => {
     let verificationToken: string | undefined;
     const data = credentials.safeParse(req.body);
@@ -26,7 +40,7 @@ export function authController(
     if (req.path.endsWith("register")) {
       if (!factory) return res.sendStatus(400);
       if (owner || owners.has(email)) return res.sendStatus(409);
-      verificationToken = randomBytes(32).toString("hex");
+      verificationToken = otp();
       owner = {
         email,
         factory,
@@ -35,11 +49,12 @@ export function authController(
         hash: hash.toString("hex"),
         verified: !production,
         verificationTokenHash: hashToken(verificationToken),
-        verificationTokenExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        verificationTokenExpires: expiresAt(),
+        verificationAttempts: 0,
       };
       if (OwnerDB) await OwnerDB.create(owner);
       else owners.set(email, owner);
-      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification token is ${verificationToken}. It expires in 24 hours.` }).catch(() => undefined);
+      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification OTP is ${verificationToken}. It expires in 10 minutes. Do not share this code.` }).catch(() => undefined);
     } else if (!owner || !timingSafeEqual(hash, Buffer.from(owner.hash, "hex")))
       return res.sendStatus(401);
     const token = await new SignJWT({ email, version: owner.sessionVersion ?? owner.salt })
@@ -83,14 +98,15 @@ export function authController(
       console.info("[auth] reset_skipped_account_not_found");
       return res.status(200).json({ message });
     }
-    const token = randomBytes(32).toString("hex");
+    const token = otp();
     const update = {
       resetTokenHash: hashToken(token),
-      resetTokenExpires: new Date(Date.now() + 30 * 60 * 1000),
+      resetTokenExpires: expiresAt(),
+      resetAttempts: 0,
     };
     if (OwnerDB) await OwnerDB.updateOne({ email }, update);
     else Object.assign(owner, update);
-    await sendMail({ to: email, subject: "Reset your LoomSlot password", text: `Your LoomSlot password reset token is ${token}. It expires in 30 minutes.` }).catch(() => undefined);
+    await sendMail({ to: email, subject: "Reset your LoomSlot password", text: `Your LoomSlot password reset OTP is ${token}. It expires in 10 minutes. Do not share this code.` }).catch(() => undefined);
     res.status(200).json({
       message,
       // A mail provider can replace this in production. Keeping the token in
@@ -106,37 +122,39 @@ export function authController(
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     const parsed = credentials.shape.password.safeParse(password);
     if (!email || !token || !parsed.success) return res.sendStatus(400);
-    const owner = OwnerDB
-      ? await OwnerDB.findOne({ email })
-      : owners.get(email);
-    const expires = owner?.resetTokenExpires?.getTime?.() ?? 0;
-    if (!owner?.resetTokenHash || expires < Date.now() || hashToken(token) !== owner.resetTokenHash)
-      return res.sendStatus(400);
+    const owner = await checkOtp(email, token, "reset");
+    if (!owner) return res.sendStatus(400);
     const salt = randomUUID();
     const hash = ((await derive(password, salt, 64)) as Buffer).toString("hex");
-    const update = { salt, hash, sessionVersion: randomUUID(), resetTokenHash: undefined, resetTokenExpires: undefined };
-    if (OwnerDB) await OwnerDB.updateOne({ email }, { $set: update, $unset: { resetTokenHash: 1, resetTokenExpires: 1 } });
-    else Object.assign(owner, update);
+    const update = { salt, hash, sessionVersion: randomUUID() };
+    if (OwnerDB) {
+      const result = await OwnerDB.updateOne({ email, resetTokenHash: hashToken(token), resetTokenExpires: { $gt: new Date() } }, { $set: update, $unset: { resetTokenHash: 1, resetTokenExpires: 1, resetAttempts: 1 } });
+      if (!result.modifiedCount) return res.sendStatus(400);
+    } else {
+      if (owner.resetTokenHash !== hashToken(token) || (owner.resetTokenExpires?.getTime() ?? 0) <= Date.now()) return res.sendStatus(400);
+      Object.assign(owner, update, { resetTokenHash: undefined, resetTokenExpires: undefined, resetAttempts: undefined });
+    }
     res.sendStatus(204);
   };
   const verify: RequestHandler = async (req, res) => {
     const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const token = typeof req.body?.token === "string" ? req.body.token : "";
-    const owner = OwnerDB ? await OwnerDB.findOne({ email }) : owners.get(email);
-    const expires = owner?.verificationTokenExpires?.getTime?.() ?? 0;
-    if (!owner?.verificationTokenHash || expires < Date.now() || hashToken(token) !== owner.verificationTokenHash) return res.sendStatus(400);
-    if (OwnerDB) await OwnerDB.updateOne({ email }, { $set: { verified: true }, $unset: { verificationTokenHash: 1, verificationTokenExpires: 1 } });
-    else Object.assign(owner, { verified: true, verificationTokenHash: undefined, verificationTokenExpires: undefined });
+    const owner = await checkOtp(email, token, "verification");
+    if (!owner) return res.sendStatus(400);
+    if (OwnerDB) {
+      const result = await OwnerDB.updateOne({ email, verificationTokenHash: hashToken(token), verificationTokenExpires: { $gt: new Date() } }, { $set: { verified: true }, $unset: { verificationTokenHash: 1, verificationTokenExpires: 1, verificationAttempts: 1 } });
+      if (!result.modifiedCount) return res.sendStatus(400);
+    } else Object.assign(owner, { verified: true, verificationTokenHash: undefined, verificationTokenExpires: undefined, verificationAttempts: undefined });
     res.sendStatus(204);
   };
   const resend: RequestHandler = async (req, res) => {
     const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const owner = OwnerDB ? await OwnerDB.findOne({ email }) : owners.get(email);
     if (owner && !owner.verified) {
-      const token = randomBytes(32).toString("hex");
-      const update = { verificationTokenHash: hashToken(token), verificationTokenExpires: new Date(Date.now() + 24 * 60 * 60 * 1000) };
+      const token = otp();
+      const update = { verificationTokenHash: hashToken(token), verificationTokenExpires: expiresAt(), verificationAttempts: 0 };
       if (OwnerDB) await OwnerDB.updateOne({ email }, update); else Object.assign(owner, update);
-      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification token is ${token}. It expires in 24 hours.` }).catch(() => undefined);
+      await sendMail({ to: email, subject: "Verify your LoomSlot email", text: `Your LoomSlot verification OTP is ${token}. It expires in 10 minutes. Do not share this code.` }).catch(() => undefined);
     }
     res.sendStatus(204);
   };
