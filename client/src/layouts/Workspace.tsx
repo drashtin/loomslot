@@ -1,3 +1,5 @@
+import { Link, useLocation } from "react-router-dom";
+import { allowed, pages } from "../routes/paths.ts";
 import { Header } from "../components/common/Header.tsx";
 import { Download, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useMill } from "../hooks/useMill.ts";
@@ -12,6 +14,7 @@ import { Desk } from "./Desk.tsx";
 import { Operations } from "./Operations.tsx";
 export function Workspace({ factory }: { factory: string }) {
   const state = useMill();
+  const location = useLocation();
   const {
     mill,
     page,
@@ -34,6 +37,26 @@ export function Workspace({ factory }: { factory: string }) {
   const capacity = machines.filter((_, i) => ready(i)).length;
   const booked = rows.filter((r) => ready(Math.floor(r.slot / 3)));
   const pct = Math.round((booked.length * 100) / (capacity * 3)) || 0;
+  const route = pages.find((p) => p.path === location.pathname);
+  if (!route || (mill && !allowed(location.pathname, mill.role)))
+    return (
+      <main className="auth">
+        <h1>{route ? "Access denied" : "Page not found"}</h1>
+        <p>
+          {route
+            ? "Your role cannot access this page."
+            : "This page does not exist."}
+        </p>
+        <Link to="/dashboard">Back to dashboard</Link>
+      </main>
+    );
+  if (!mill)
+    return (
+      <main className="auth">
+        <p role="status">{msg || "Loading workspace…"}</p>
+        <button onClick={refresh}>Retry</button>
+      </main>
+    );
   return (
     <>
       <div className={compact ? "workspace compact" : "workspace"}>

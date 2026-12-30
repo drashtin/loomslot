@@ -1,3 +1,5 @@
+import { useLocation, useNavigate } from "react-router-dom";
+import { pages } from "../routes/paths.ts";
 import { useEffect } from "react";
 import { useWorkspaceStore } from "../app/store.ts";
 import { day, validJob } from "../../../shared/model.mjs";
@@ -6,10 +8,6 @@ export function useMill() {
   const {
     mill,
     update,
-    page,
-    open,
-    overview,
-    show,
     compact,
     collapse,
     loaded,
@@ -25,6 +23,22 @@ export function useMill() {
     busy,
     lock,
   } = useWorkspaceStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const page = pages.find((p) => p.path === location.pathname)?.page || "";
+  const overview = location.pathname === "/dashboard";
+  function open(name: string) {
+    if (name)
+      navigate(pages.find((p) => p.page === name)?.path || "/dashboard");
+  }
+  function show(value: boolean) {
+    navigate(value ? "/dashboard" : "/shifts");
+  }
+  useEffect(() => {
+    pick(null);
+    say("");
+    move(0);
+  }, [location.pathname]);
   const machines = mill?.looms.map((x) => x.name) ?? [];
   const ready = (i: number) => mill?.looms[i]?.status === "Ready";
   const writable = mill?.role !== "Worker";
@@ -33,7 +47,7 @@ export function useMill() {
     lock(true);
     try {
       const r = await post(path, body);
-      if (r.status === 401) location.reload();
+      if (r.status === 401) window.location.reload();
       if (!r.ok) {
         say(
           r.status === 409
@@ -61,7 +75,7 @@ export function useMill() {
     try {
       {
         const info = await fetch("/api/workspace");
-        if (info.status === 401) location.reload();
+        if (info.status === 401) window.location.reload();
         if (!info.ok) throw Error();
         update(await info.json());
         const r = await fetch("/api/" + date);

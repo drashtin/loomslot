@@ -25,6 +25,17 @@ export async function create(uri?: string) {
   app.use("/api", apiPolicy);
   routes(app, data, key, production);
   app.use(express.static(resolve(import.meta.dirname, "../../client/dist")));
+  // Browser routes use the SPA; unknown API and asset URLs remain real 404s.
+  app.get(/.*/, (req, res, next) => {
+    if (
+      req.path === "/api" ||
+      req.path.startsWith("/api/") ||
+      req.path.startsWith("/assets/") ||
+      !req.accepts("html")
+    )
+      return next();
+    res.sendFile(resolve(import.meta.dirname, "../../client/dist/index.html"));
+  });
   app.use(errors);
   return app;
 }

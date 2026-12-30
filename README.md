@@ -50,3 +50,12 @@ Customers stores billing addresses and optional GSTINs. Orders records one fabri
 Inventory records receipts and issues in kg and rejects negative current balances. Payroll uses one attendance record per employee email and IST date. Rates are daily, half days pay 50%, and totals exclude statutory deductions. Avoid reusing employee emails. Expenses and payroll filter by month.
 
 Only owners can access /api/books. Each factory has one versioned ledger document with optimistic concurrency control. Intended for small portfolio datasets within MongoDB's document limit. Use fictional data. Sales orders, shift labels and inventory movements are tracked separately.
+
+## Browser routes
+
+Authentication: `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`.
+Workspace: `/dashboard`, `/shifts`, `/production`, `/factory`, `/team`, `/customers`, `/orders`, `/inventory`, `/payroll`, `/expenses`, `/reports`, `/activity`.
+
+Direct links and refresh are supported by the Express SPA fallback. Signed-out users return to their requested page after login. Restricted pages show Access denied; unknown pages show Page not found. Server-side API permissions remain authoritative.
+
+Run `npm run build && npm test` for API and deep-link tests. Run `npx playwright install chromium` once, then `npm run test:ui` for browser navigation, refresh, login return-path and role-guard checks. Tests use fictional data and mocked browser API responses, not production accounts.
