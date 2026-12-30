@@ -62,6 +62,7 @@ test("login returns to requested page and auth screens have routes", async ({
     page.getByRole("heading", { name: "Choose a new password" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await page
     .getByRole("textbox", { name: "EMAIL", exact: true })
     .fill("test@example.invalid");
