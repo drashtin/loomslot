@@ -107,167 +107,197 @@ export function AuthForm({ set }: { set: (name: string) => void }) {
           ? "Verify your email"
           : "Welcome back";
   return (
-    <main className="auth">
-      <article>
-        <strong>
-          <Layers /> LoomSlot
-        </strong>
-        <label>MILL OPERATIONS</label>
-      </article>
-      <form key={mode} onSubmit={submit}>
-        <h2>{title}</h2>
-        <p>
-          {isRecovery
-            ? "Use the secure reset flow for your account."
-            : isRegister
-              ? "Set up your factory owner account."
-              : "Sign in to plan your production shifts."}
-        </p>
-        {isRegister && (
+    <main className="auth-shell">
+      <div className="auth-visual">
+        <img
+          src="/images/textile-mill.webp"
+          alt="Sunlight falling across cotton threads and weaving looms in a textile mill"
+          fetchPriority="high"
+        />
+        <div className="auth-visual-brand">
+          <Layers size={30} /> LoomSlot <span>MILL OPERATIONS</span>
+        </div>
+        <div className="auth-visual-copy">
+          <span>BUILT FOR THE FACTORY FLOOR</span>
+          <h1>
+            Every thread.
+            <br /> Every shift.
+            <br />
+            <em>In sync.</em>
+          </h1>
+          <p>
+            Bring your people, production and business together in one
+            workspace.
+          </p>
+          <div className="auth-visual-tags">
+            <span>Plan shifts</span>
+            <span>Track production</span>
+            <span>Stay in control</span>
+          </div>
+        </div>
+      </div>
+      <div className="auth auth-card">
+        <article>
+          <strong>
+            <Layers /> LoomSlot
+          </strong>
+          <label>MILL OPERATIONS</label>
+        </article>
+        <form key={mode} onSubmit={submit}>
+          <h2>{title}</h2>
+          <p>
+            {isRecovery
+              ? "Use the secure reset flow for your account."
+              : isRegister
+                ? "Set up your factory owner account."
+                : "Sign in to plan your production shifts."}
+          </p>
+          {isRegister && (
+            <label>
+              FACTORY NAME
+              <input required name="factory" minLength={2} maxLength={50} />
+            </label>
+          )}
           <label>
-            FACTORY NAME
-            <input required name="factory" minLength={2} maxLength={50} />
-          </label>
-        )}
-        <label>
-          EMAIL
-          <input
-            type="email"
-            name="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        {(mode === "verify" || mode === "reset") && (
-          <label>
-            {mode === "reset" ? "RESET OTP" : "VERIFICATION OTP"}
+            EMAIL
             <input
-              name="token"
+              type="email"
+              name="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              minLength={6}
-              maxLength={6}
-              placeholder="6-digit code"
-              autoComplete="one-time-code"
             />
           </label>
-        )}
-        {mode !== "forgot" && mode !== "verify" && (
-          <label>
-            {mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}
-            <span className="password-field">
+          {(mode === "verify" || mode === "reset") && (
+            <label>
+              {mode === "reset" ? "RESET OTP" : "VERIFICATION OTP"}
               <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder="At least 10 characters"
-                minLength={10}
-                maxLength={128}
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
+                name="token"
                 required
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                placeholder="6-digit code"
+                autoComplete="one-time-code"
               />
+            </label>
+          )}
+          {mode !== "forgot" && mode !== "verify" && (
+            <label>
+              {mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}
+              <span className="password-field">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  placeholder="At least 10 characters"
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  required
+                />
+                <button
+                  className="password-toggle"
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => revealPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" size={20} />
+                  ) : (
+                    <Eye aria-hidden="true" size={20} />
+                  )}
+                </button>
+              </span>
+            </label>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          <button disabled={busy}>
+            {mode === "forgot"
+              ? "Request reset"
+              : mode === "reset"
+                ? "Update password"
+                : mode === "verify"
+                  ? "Verify email"
+                  : isRegister
+                    ? "Create account"
+                    : "Sign in"}
+          </button>
+          {mode === "login" && (
+            <>
               <button
-                className="password-toggle"
                 type="button"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                onClick={() => revealPassword(!showPassword)}
+                disabled={busy}
+                onClick={() => navigate("forgot")}
               >
-                {showPassword ? (
-                  <EyeOff aria-hidden="true" size={20} />
-                ) : (
-                  <Eye aria-hidden="true" size={20} />
-                )}
+                Forgot password?
               </button>
-            </span>
-          </label>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        <button disabled={busy}>
-          {mode === "forgot"
-            ? "Request reset"
-            : mode === "reset"
-              ? "Update password"
-              : mode === "verify"
-                ? "Verify email"
-                : isRegister
-                  ? "Create account"
-                  : "Sign in"}
-        </button>
-        {mode === "login" && (
-          <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => navigate("register")}
+              >
+                Register a factory
+              </button>
+            </>
+          )}
+          {mode === "forgot" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => navigate("reset")}
+            >
+              I already have an OTP
+            </button>
+          )}
+          {mode === "reset" && (
             <button
               type="button"
               disabled={busy}
               onClick={() => navigate("forgot")}
             >
-              Forgot password?
+              Request a new OTP
             </button>
+          )}
+          {mode === "verify" && (
+            <button
+              type="button"
+              disabled={busy || !email}
+              onClick={async () => {
+                lock(true);
+                try {
+                  const r = await post("resend-verification", { email });
+                  notify(
+                    r.ok
+                      ? "If verification is needed, a new email has been requested. Check your inbox and spam folder."
+                      : "Unable to resend verification email.",
+                  );
+                } catch {
+                  warn("Connection failed. Please retry.");
+                } finally {
+                  lock(false);
+                }
+              }}
+            >
+              Resend verification email
+            </button>
+          )}
+          {mode !== "login" && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => navigate("register")}
+              onClick={() => navigate("login")}
             >
-              Register a factory
+              Back to sign in
             </button>
-          </>
-        )}
-        {mode === "forgot" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => navigate("reset")}
-          >
-            I already have an OTP
-          </button>
-        )}
-        {mode === "reset" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => navigate("forgot")}
-          >
-            Request a new OTP
-          </button>
-        )}
-        {mode === "verify" && (
-          <button
-            type="button"
-            disabled={busy || !email}
-            onClick={async () => {
-              lock(true);
-              try {
-                const r = await post("resend-verification", { email });
-                notify(
-                  r.ok
-                    ? "If verification is needed, a new email has been requested. Check your inbox and spam folder."
-                    : "Unable to resend verification email.",
-                );
-              } catch {
-                warn("Connection failed. Please retry.");
-              } finally {
-                lock(false);
-              }
-            }}
-          >
-            Resend verification email
-          </button>
-        )}
-        {mode !== "login" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => navigate("login")}
-          >
-            Back to sign in
-          </button>
-        )}
-        <footer>Portfolio demo · Use fictional business data only.</footer>
-      </form>
+          )}
+          <footer>Portfolio demo · Use fictional business data only.</footer>
+        </form>
+      </div>
     </main>
   );
 }
